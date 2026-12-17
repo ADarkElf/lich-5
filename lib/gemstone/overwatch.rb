@@ -16,37 +16,49 @@ module Lich
     #   Overwatch.debug = true
     #
     class Overwatch
-      @@hidden_targets ||= nil
+      @@hider_room     ||= nil
+      @@hidden_ids     ||= Set.new
+      @@unknown_hider  ||= false
       @@debug          ||= false
 
       # Clears the hidden targets tracking.
       #
       # @return [nil]
       def self.clear
-        @@hidden_targets = nil
+        @@hidden_ids.clear
+        @@unknown_hider = false
+        @@hider_room = nil
       end
 
       # Gets the room ID where hidden targets were last detected.
       #
       # @return [Integer, nil] room ID or nil if no hidden targets tracked
       def self.room_with_hiders
-        @@hidden_targets
+        @@hider_room if @@unknown_hider || !@@hidden_ids.empty?
       end
 
       # Checks if the current room has hidden targets.
       #
       # @return [Boolean] true if current room matches tracked hider room
       def self.hiders?
-        return false if @@hidden_targets.nil?
-        @@hidden_targets.eql?(XMLData.room_id)
+        room = room_with_hiders
+        !room.nil? && room.eql?(XMLData.room_id)
       end
 
       # Sets the room where hidden targets were detected.
       #
       # @param room_id [Integer] the room ID to track
+      # @param target_id [String, nil] the creature ID when the message identifies it
       # @return [Integer] the room_id
-      def self.track_hidden_targets(room_id)
-        @@hidden_targets = room_id
+      def self.track_hidden_targets(room_id, target_id = nil)
+        clear unless @@hider_room.eql?(room_id)
+        if target_id
+          @@hidden_ids.add(target_id)
+        else
+          # A reveal with an ID cannot resolve an anonymous hiding cue.
+          @@unknown_hider = true
+        end
+        @@hider_room = room_id
       end
 
       # Clears hidden targets tracking.
@@ -84,8 +96,6 @@ module Lich
       # @param silent_strike [Boolean] whether to check for silent strike rehide
       # @return [void]
       def self.push_revealed_targets(target_id, target_noun, target_name, silent_strike: false)
-        @@hidden_targets = nil
-
         if silent_strike
           respond "Checking for silent strike against #{target_id} #{target_name}." if @@debug
           result = reget(10, /fades into the surroundings\./, /slips into the shadows\./, /botch an attempt at concealing\./, /The figure quickly disappears from view\./, core: true)
@@ -108,6 +118,8 @@ module Lich
             end
           end
         end
+
+        @@hidden_ids.delete(target_id) if @@hider_room.eql?(XMLData.room_id)
 
         respond "push_revealed_targets(#{target_id}, #{target_noun}, #{target_name}, silent_strike: #{silent_strike})" if @@debug
 
@@ -132,27 +144,29 @@ module Lich
       module Observer
         # Term module contains all regex patterns for detecting hiding and revealing.
         module Term
+          HIDING_CREATURE = /<pushBold\/>\w+ <a exist="(?<id>\d+)" noun=" ?\w+">[^<]+<\/a><popBold\/>/
+
           # Patterns for creatures entering hiding
           HIDING = Regexp.union(
             # Hive kiramon stalker moving unseen; no creature id, the same in every view
             /You get the intense, terrifying feeling that you are being watched\./,
             # Kiramon stalker re-hiding; often with no "blends with the shadows" line after it
-            /<pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/> steps back into the shadows, <pushBold\/><a exist="\d+" noun=" ?\w+">\w+<\/a><popBold\/> ebon carapace blending with the darkness\./,
-            /<pushBold\/>\w+ <a exist="\d+" noun="\w+">[^<]+<\/a><popBold\/> slips into hiding\./,
+            /#{HIDING_CREATURE} steps back into the shadows, <pushBold\/><a exist="\d+" noun=" ?\w+">\w+<\/a><popBold\/> ebon carapace blending with the darkness\./,
+            /#{HIDING_CREATURE} slips into hiding\./,
             /flies out of the shadows toward you\!/,
             /A faint silvery light flickers from the shadows\./,
             /Suddenly, a tiny shard of jet black crystal flies from the shadows toward you!/,
-            /With a barely audible hiss, <pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/> fades into the surroundings\./,
-            /With a sibilant exhalation, <pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/> slips into the shadows\./,
+            /With a barely audible hiss, #{HIDING_CREATURE} fades into the surroundings\./,
+            /With a sibilant exhalation, #{HIDING_CREATURE} slips into the shadows\./,
             /flies out of the shadows toward <a exist="\-\d+" noun="\w+">[^<]+<\/a>\!/,
             /flies out of the shadows toward <pushBold\/>\w+ <a exist="\d+" noun="\w+">[^<]+<\/a><popBold\/>\!/,
-            /<pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/> darts into the shadows\./,
-            /As you move to attack <pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/>, <pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/> shrinks away from you, baring sharpened teeth as <pushBold\/><a exist="\d+" noun=" ?\w+">\w+<\/a><popBold\/> darts into the shadows!/,
-            /As you move to attack <pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/>, <pushBold\/><a exist="\d+" noun=" ?\w+">\w+<\/a><popBold\/> disperses into roiling shadows!/,
+            /#{HIDING_CREATURE} darts into the shadows\./,
+            /As you move to attack <pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/>, #{HIDING_CREATURE} shrinks away from you, baring sharpened teeth as <pushBold\/><a exist="\d+" noun=" ?\w+">\w+<\/a><popBold\/> darts into the shadows!/,
+            /As you move to attack <pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/>, <pushBold\/><a exist="(?<id>\d+)" noun=" ?\w+">\w+<\/a><popBold\/> disperses into roiling shadows!/,
             /Something stirs in the shadows\./,
             /The figure quickly disappears from view\./,
-            /<pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/> blends with the shadows, moving too swiftly for the eye to follow\./,
-            /You notice the hiding place of <pushBold\/>\w+ <a exist="\d+" noun=" ?\w+">[^<]+<\/a><popBold\/>, but do not reveal your hidden position./,
+            /#{HIDING_CREATURE} blends with the shadows, moving too swiftly for the eye to follow\./,
+            /You notice the hiding place of #{HIDING_CREATURE}, but do not reveal your hidden position./,
             # Creatures sneaking into the room; no creature id, the same in every view
             # Masked goliath plunderer
             /You think you hear footsteps\./,
@@ -276,7 +290,8 @@ module Lich
         def self.consume(line, match_data)
           case line
           when Term::HIDING
-            Overwatch.track_hidden_targets(XMLData.room_id)
+            id = match_data[:id]
+            id ? Overwatch.track_hidden_targets(XMLData.room_id, id) : Overwatch.track_hidden_targets(XMLData.room_id)
           when Term::ANY_REVEALED
             # The stalker misses link the creature only by its pronoun, so :name can be nil
             Overwatch.push_revealed_targets(

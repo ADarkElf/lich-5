@@ -579,8 +579,10 @@ module Lich
               Group::Observer.consume(line.strip, Group::Observer.wants?(line))
               :ok
             when Pattern::Overwatch_Short
-              return :noop unless (match_data = Overwatch::Observer.wants?(line))
-              Overwatch::Observer.consume(line, match_data)
+              line.each_line do |entry|
+                match = Overwatch::Observer.wants?(entry)
+                Overwatch::Observer.consume(entry, match) if match
+              end
               :ok
             when Pattern::Also_Here_Arrival
               return :noop unless Lich::Claim::Lock.locked?

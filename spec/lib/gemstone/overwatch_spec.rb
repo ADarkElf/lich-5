@@ -2,10 +2,82 @@
 
 require_relative '../../spec_helper'
 require 'gemstone/overwatch'
+require 'gemstone/infomon/xmlparser'
 require_relative '../../../lib/common/gameobj'
+require_relative '../../../lib/common/xmlparser'
 
 RSpec.describe Lich::Gemstone::Overwatch do
   let(:term) { described_class::Observer::Term }
+
+  describe 'room hider tracking' do
+    let(:first) { '<pushBold/>A <a exist="101" noun="stalker">kiramon stalker</a><popBold/>' }
+    let(:second) { '<pushBold/>A <a exist="102" noun="cannibal">halfling cannibal</a><popBold/>' }
+
+    before do
+      described_class.clear
+      allow(XMLData).to receive(:room_id).and_return(29_891)
+      allow(GameObj).to receive(:new_npc)
+      allow(XMLData).to receive(:current_target_ids).and_return([])
+    end
+
+    after { described_class.clear }
+
+    def observe(line)
+      observer = described_class::Observer
+      observer.consume(line, observer.wants?(line))
+    end
+
+    it 'keeps the first creature hidden when the second is revealed' do
+      Lich::Gemstone::Infomon::XMLParser.parse(
+        "#{first} slips into hiding.\r\n#{second} darts into the shadows.\r\n#{second} is revealed from hiding.\r\n"
+      )
+      expect(described_class.hiders?).to be(true)
+      expect(described_class.room_with_hiders).to eq(29_891)
+      observe("#{first} is revealed from hiding.")
+      expect(described_class.hiders?).to be(false)
+      expect(described_class.room_with_hiders).to be_nil
+    end
+
+    it 'keeps anonymous signs of hiding until the room is reset' do
+      observe('Something stirs in the shadows.')
+      observe("#{first} slips into hiding.")
+      observe("#{first} is revealed from hiding.")
+      expect(described_class.hiders?).to be(true)
+      observe("#{second} slips into hiding.")
+      Lich::Common::XMLParser.new.tag_start('nav', {})
+      expect(described_class.hiders?).to be(false)
+      expect(described_class.room_with_hiders).to be_nil
+    end
+
+    it 'tracks the creature darting away when the line links multiple creatures' do
+      observe("As you move to attack #{first}, #{second} shrinks away from you, baring sharpened teeth as " \
+              '<pushBold/><a exist="102" noun="cannibal">it</a><popBold/> darts into the shadows!')
+      observe("#{first} is revealed from hiding.")
+      expect(described_class.hiders?).to be(true)
+      observe("#{second} is revealed from hiding.")
+      expect(described_class.hiders?).to be(false)
+    end
+
+    it 'keeps a silent striker hidden when it slipped back into the shadows' do
+      observe("#{first} slips into hiding.")
+      hide = "With a sibilant exhalation, #{first} slips into the shadows."
+      allow(described_class).to receive(:reget).and_return([hide])
+      described_class.push_revealed_targets('101', 'stalker', 'kiramon stalker', silent_strike: true)
+      expect(described_class.hiders?).to be(true)
+      expect(XMLData.current_target_ids).to be_empty
+    end
+
+    it 'clears only the silent striker when it stays visible' do
+      observe("#{first} slips into hiding.")
+      observe("#{second} slips into hiding.")
+      allow(described_class).to receive(:reget).and_return([])
+      described_class.push_revealed_targets('101', 'stalker', 'kiramon stalker', silent_strike: true)
+      expect(XMLData.current_target_ids).to eq(['101'])
+      expect(described_class.hiders?).to be(true)
+      observe("#{second} is revealed from hiding.")
+      expect(described_class.hiders?).to be(false)
+    end
+  end
 
   describe 'Term::HIDING (creatures sneaking into the room)' do
     # Live captures: neither line carries a creature id, and each reads the same in every view.
@@ -403,9 +475,9 @@ RSpec.describe Lich::Gemstone::Overwatch do
       expect(line).not_to match(term::ANY_SILENT_STRIKE)
     end
 
-    it 'marks the current room as having a hider via Observer.consume' do
+    it 'tracks the linked stalker in the current room via Observer.consume' do
       allow(XMLData).to receive(:room_id).and_return(13_010_300)
-      expect(described_class).to receive(:track_hidden_targets).with(13_010_300)
+      expect(described_class).to receive(:track_hidden_targets).with(13_010_300, '16085905')
       described_class::Observer.consume(line, described_class::Observer.wants?(line))
     end
 
