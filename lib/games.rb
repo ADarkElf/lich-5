@@ -7,6 +7,7 @@ require_relative 'common/room_block'
 require_relative 'common/markup'
 require_relative 'common/room_description_filter'
 require_relative 'common/client_capabilities'
+require_relative 'gemstone/weapon_imbues'
 
 # Modernized version of games.rb with separated DR and GS functionality
 # Original module carve out from lich.rbw
@@ -1553,6 +1554,7 @@ module Lich
         # the text already stripped by process_xml_data (XMLParser.parse does not
         # mutate, so no dup or second strip_xml is needed).
         Infomon::XMLParser.parse(server_string)
+        WeaponImbues.observe(server_string)
         stripped_server.split("\r\n").each do |line|
           Infomon::Parser.parse(line) unless line.empty?
         end

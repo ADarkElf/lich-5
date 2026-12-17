@@ -305,6 +305,21 @@ RSpec.describe Lich::Gemstone::GameInstance do
 
   let(:game_instance) { Lich::Gemstone::GameInstance.new }
 
+  it 'tracks item-linked imbues from the raw GS stream' do
+    load_spell_data
+    require 'gemstone/overwatch'
+    require 'gemstone/infomon/xmlparser'
+    require 'gemstone/infomon/parser'
+
+    item = '<a exist="8123" noun="knife">knife</a>'
+    line = "The scintillating brown light surrounding the #{item} fades"
+    %w[some away].each do |ending|
+      xml = "#{line} #{ending}.\r\n"
+      game_instance.process_game_specific_data(xml, xml.gsub(/<[^>]+>/, ''))
+      expect(Lich::Gemstone::WeaponImbues.imbued?(411, 8123)).to eq(ending == 'some')
+    end
+  end
+
   describe '#clean_serverstring' do
     it 'fixes The Rift, Scatter issue' do
       # Use +@ to unfreeze string for in-place modification
