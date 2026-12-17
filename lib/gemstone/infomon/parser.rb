@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../spell_status'
+
 module Lich
   module Gemstone
     module Infomon
@@ -142,6 +144,7 @@ module Lich
                       BindNoActive, SilenceActive, SilenceNoActive, CalmActive, CalmNoActive, CutthroatActiveStart,
                       CutthroatNoActive, SpellUpMsgs, SpellTargetUpMsgs, SpellDnMsgs, Warcries, NoWarcries, SocietyJoin, SocietyStep,
                       SocietyResign, LearnPSM, UnlearnPSM, LostTechnique, LearnTechnique, UnlearnTechnique,
+                      SpellStatus::CONDEMN, SpellStatus::DAILY, SpellStatus::SANCTIFY,
                       Resource, Suffused, VolnFavor, GigasArtifactFragments, RedsteelMarks, TicketGeneral, TicketGold,
                       TicketBlackscrip, TicketBloodscrip, TicketEtherealScrip, TicketSoulShards, TicketRaikhen, TicketAevit,
                       WealthSilver, WealthSilverContainer, WealthSilverTotal, WealthNotes, GoalsDetected, GoalsEnded, InnCheckedOut, SpellsongRenewed,
@@ -494,6 +497,16 @@ module Lich
               return :noop unless key
 
               Infomon.set(key, 0)
+              :ok
+            when SpellStatus::CONDEMN
+              SpellStatus.record(309, Regexp.last_match.named_captures)
+              :ok
+            when SpellStatus::DAILY
+              fields = Regexp.last_match.named_captures
+              SpellStatus.record(SpellStatus::DAILY_SPELLS.fetch(fields.delete('name')), fields)
+              :ok
+            when SpellStatus::SANCTIFY
+              SpellStatus.record(330, Regexp.last_match.named_captures)
               :ok
             when Pattern::Resource
               match = Regexp.last_match

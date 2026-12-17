@@ -85,6 +85,39 @@ RSpec.describe Lich::Gemstone::Infomon::Parser, ".parse" do
     end
   end
 
+  context "plain SPELL status" do
+    let(:status) { Lich::Gemstone::SpellStatus }
+
+    it "distinguishes an unknown Condemn count from zero and updates the entire report" do
+      expect(status[309]).to be_nil
+      described_class.parse("You have stored enough holy magic for 0 out of 8 empowered casts of Condemn, with 3/7 toward your next charge.")
+      expect(status[309]).to eq(charges: 0, max_charges: 8, progress: 3, progress_needed: 7)
+      described_class.parse("You have stored enough holy magic for 1 out of 8 empowered casts of Condemn, with 0/7 toward your next charge.")
+      expect(status[309]).to eq(charges: 1, max_charges: 8, progress: 0, progress_needed: 7)
+    end
+
+    it "stores independent daily reports with the limits reported by the game" do
+      described_class.parse("You have cast the Miracle spell 0 out of 1 times for today.")
+      described_class.parse("You have cast the Time Stop spell 1 out of 1 times for today.")
+      described_class.parse("You have cast the Regeneration spell 0 out of 1 times for today.")
+      described_class.parse("You have cast the Divine Word spell 1 out of 2 times for today.")
+      expect(status[350]).to eq(uses_today: 0, max_uses: 1)
+      expect(status[550]).to eq(uses_today: 1, max_uses: 1)
+      expect(status[1150]).to eq(uses_today: 0, max_uses: 1)
+      expect(status[1640]).to eq(uses_today: 1, max_uses: 2)
+      described_class.parse("Time Stop (550) .... 00:00:04")
+      expect(status[550]).to eq(uses_today: 1, max_uses: 1)
+    end
+
+    it "reads grouped lifetime devotion and persists the Sanctify report" do
+      described_class.parse("Over your lifetime, you have spent 1,875,000 of your devotion and bestowed Holy Fire upon 2 armaments with Sanctify.")
+      expect(status[330]).to eq(devotion_used: 1_875_000, armaments_bestowed: 2)
+      Lich::Gemstone::Infomon.flush
+      stored = Lich::Gemstone::Infomon.table[key: 'spell_status.330'][:value]
+      expect(JSON.parse(stored, symbolize_names: true)).to eq(status[330])
+    end
+  end
+
   context "stats" do
     it "handles stats" do
       test_stats = <<~STUFFED
