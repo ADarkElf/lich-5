@@ -73,6 +73,29 @@ RSpec.describe Lich::Gemstone::Infomon::Parser, ".parse" do
     Lich::Gemstone::Infomon.reset!
   end
 
+  context "Swift Justice" do
+    it "tracks absolute combat counts without a subscriber and persists zero" do
+      expect(Lich::Resources.swift_justice_charges).to be_nil
+      described_class.parse("Your Swift Justice charges are increased to 2.")
+      expect(Lich::Resources.swift_justice_charges).to eq(2)
+      described_class.parse("Your Swift Justice surges through you! Its charges are reduced to 0.")
+      expect(Lich::Resources.swift_justice_charges).to eq(0)
+      Lich::Gemstone::Infomon.flush
+      expect(Lich::Gemstone::Infomon.table[key: 'resources.swift_justice_charges'][:value]).to eq(0)
+    end
+
+    it "synchronizes from SPELL and distinguishes a missing line from zero" do
+      [1, 0, 3].each do |count|
+        described_class.parse("Your spell lists:")
+        described_class.parse("You have stored #{count} charges of Swift Justice.")
+        expect(Lich::Resources.swift_justice_charges).to eq(count)
+      end
+      described_class.parse("Your spell lists:")
+      described_class.parse("Type SPELL HELP for more options.")
+      expect(Lich::Resources.swift_justice_charges).to be_nil
+    end
+  end
+
   context "citizenship" do
     it "handles citizenship in a town" do
       Lich::Gemstone::Infomon::Parser.parse %[You currently have full citizenship in Wehnimer's Landing.]

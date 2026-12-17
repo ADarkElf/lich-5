@@ -28,6 +28,11 @@ module Lich
       Lich::Gemstone::Infomon.get('resources.shadow_essence')
     end
 
+    # @return [Integer, nil] last reported Swift Justice count, or nil if unknown
+    def self.swift_justice_charges
+      Lich::Gemstone::Infomon.get('resources.swift_justice_charges')
+    end
+
     def self.check(quiet = false)
       Lich::Util.issue_command('resource', /^Health: \d+\/(?:<pushBold\/>)?\d+(?:<popBold\/>)?\s+Mana: \d+\/(?:<pushBold\/>)?\d+(?:<popBold\/>)?\s+Stamina: \d+\/(?:<pushBold\/>)?\d+(?:<popBold\/>)?\s+Spirit: \d+\/(?:<pushBold\/>)?\d+/, /<prompt/, silent: true, quiet: quiet)
       return [self.weekly, self.total, self.suffused]

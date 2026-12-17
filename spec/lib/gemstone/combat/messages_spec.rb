@@ -96,6 +96,15 @@ RSpec.describe Lich::Gemstone::Combat::Messages do
     expect(described_class.stats[:matched]).to be >= 1
   end
 
+  it 'keeps Swift Justice combat events and their absolute counts available' do
+    seen = []
+    events.on('combat.swift_justice') { |_, data| seen << data[:charges] }
+    described_class.process('Your Swift Justice charges are increased to 2.')
+    described_class.process('Your Swift Justice surges through you! Its charges are reduced to 0.')
+    described_class.process('You have stored 1 charges of Swift Justice.')
+    expect(seen).to eq([2, 0])
+  end
+
   it 'knows which types are message events' do
     expect(described_class.event?(:disarm_seen)).to be(true)
     expect(described_class.event?(:damage)).to be(false)

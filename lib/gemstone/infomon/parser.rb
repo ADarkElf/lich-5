@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../swift_justice'
+
 module Lich
   module Gemstone
     module Infomon
@@ -136,7 +138,10 @@ module Lich
           EnhanciveOff = /^You (?:are no longer|already are not|are not currently) accepting the benefit(?:s)? of (?:your|any) enhancive (?:inventory )?items(?: in your inventory)?\./.freeze
           EnhancivePauses = /^You currently have (?<pauses>\d+) enhancive pauses? available\.$/.freeze
 
-          ALL_LIST = [CharRaceProf, CharGenderAgeExpLevel, Stat, StatEnd, Fame, RealExp, AscExp, TotalExp, LTE,
+          SpellListStart = /^Your spell lists:$/
+          SwiftJusticeCharges = /^(?:#{SwiftJustice::INCREASED}|#{SwiftJustice::REDUCED}|You have stored (?<n>\d+) charges of Swift Justice\.)$/
+
+          ALL_LIST = [SpellListStart, SwiftJusticeCharges, CharRaceProf, CharGenderAgeExpLevel, Stat, StatEnd, Fame, RealExp, AscExp, TotalExp, LTE,
                       ExprEnd, SkillStart, Skill, SpellRanks, SkillEnd, PSMStart, PSM, PSMEnd, Levelup, SpellsSolo,
                       Citizenship, NoCitizenship, Society, NoSociety, SleepActive, SleepNoActive, BindActive,
                       BindNoActive, SilenceActive, SilenceNoActive, CalmActive, CalmNoActive, CutthroatActiveStart,
@@ -494,6 +499,14 @@ module Lich
               return :noop unless key
 
               Infomon.set(key, 0)
+              :ok
+            when Pattern::SpellListStart
+              # A new SPELL listing can omit Swift Justice. Only its stored-count
+              # line can confirm the value for that listing, including zero.
+              Infomon.delete!('resources.swift_justice_charges')
+              :ok
+            when Pattern::SwiftJusticeCharges
+              Infomon.set('resources.swift_justice_charges', Regexp.last_match[:n].to_i)
               :ok
             when Pattern::Resource
               match = Regexp.last_match

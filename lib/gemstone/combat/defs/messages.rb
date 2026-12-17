@@ -22,6 +22,7 @@
 #
 
 require_relative 'pattern_gate'
+require_relative '../../swift_justice'
 require_relative 'supplements'
 
 module Lich
@@ -150,8 +151,8 @@ module Lich
                      [:rebuke_1614, %r{<pushBold/>.*?<a exist="(?<id>[^"]+)" noun="[^"]+">[^<]+</a><popBold/>.*?visibly struggling against your radiant aura!}i, ->(m) { { id: m[:id], on: true } }],
                      [:rebuke_1614, %r{<pushBold/>.*?<a exist="(?<id>[^"]+)" noun="[^"]+">[^<]+</a><popBold/>.*?in awe of your radiant aura!}i, ->(m) { { id: m[:id], on: true } }],
                      [:rebuke_1614, %r{<pushBold/>.*?<a exist="(?<id>[^"]+)" noun="[^"]+">[^<]+</a><popBold/>.*?recovers from being rebuked}i, ->(m) { { id: m[:id], on: false } }],
-                     [:swift_justice, /Your Swift Justice charges are increased to (?<n>\d+)\./i, ->(m) { { charges: m[:n].to_i } }],
-                     [:swift_justice, /Your Swift Justice surges through you! Its charges are reduced to (?<n>\d+)\./i, ->(m) { { charges: m[:n].to_i } }],
+                     [:swift_justice, SwiftJustice::INCREASED, ->(m) { { charges: m[:n].to_i } }],
+                     [:swift_justice, SwiftJustice::REDUCED, ->(m) { { charges: m[:n].to_i } }],
                      [:arcane_reflex, /^Vital energy infuses you, hastening your arcane reflexes!/i, ->(_m) { { active: true } }],
                      [:arcane_reflex, /^Nature's blessing of vitality departs as your arcane prowess returns to normal\./i, ->(_m) { { active: false } }]
                    ]),
