@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../spec_helper'
-require 'rbconfig'
-require 'shellwords'
+require_relative '../support/child_ruby'
 
 # Direct coverage for the real Lich.display_room_* getters defined in lib/lich.rb.
 #
@@ -38,7 +37,7 @@ RSpec.describe 'Lich.display_room_* real getters (lib/lich.rb)' do
       print Lich.#{method}.inspect
     RUBY
 
-    raw = `#{Shellwords.escape(RbConfig.ruby)} -e #{Shellwords.escape(script)}`
+    raw = ChildRuby.capture(script)
     case raw
     when 'true' then true
     when 'false' then false
@@ -102,7 +101,7 @@ RSpec.describe 'Lich.display_room_* real getters (lib/lich.rb)' do
       #{body}
     RUBY
 
-    `#{Shellwords.escape(RbConfig.ruby)} -e #{Shellwords.escape(script)}`
+    ChildRuby.capture(script)
   end
 
   describe '.follow_description_flag' do
