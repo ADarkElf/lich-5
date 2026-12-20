@@ -1,0 +1,204 @@
+# Examples that fail in the full-suite Windows job (windows_full_suite.yaml).
+#
+# One per line: spec file, " :: ", the example full description. The job
+# compares every run with this list (windows_full_suite_report.rb) and reports
+# failures that are not here and entries that passed.
+#
+# A change that fixes examples deletes their lines. Nothing is added here to
+# make a new failure go away: fix it, or skip it with windows_skip and a reason.
+# The job becomes a required check when this list is empty.
+#
+# First written from the hosted run of main at 7bae9161 (217 failures), less
+# the 25 this file arrived with fixes for.
+spec/lib/common/authentication/launch_data_spec.rb :: Lich::Common::Authentication::LaunchData.prepare with a registered custom frontend derives custom launch data and the stable frontend identity from its definition
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers CUSTOM_LAUNCH_PATTERN does not match without value
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers CUSTOM_LAUNCH_PATTERN extracts custom launch value
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers FRONTEND_PATTERN does not match invalid frontends
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers FRONTEND_PATTERN matches --avalon
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers FRONTEND_PATTERN matches --frostbite
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers FRONTEND_PATTERN matches --genie
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers FRONTEND_PATTERN matches --stormfront
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers FRONTEND_PATTERN matches --wizard
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers INSTANCE_PATTERN matches --DR
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers INSTANCE_PATTERN matches --GS3
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers INSTANCE_PATTERN matches case insensitively
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers constants defines DRAGONREALMS_FLAGS
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers constants defines GAME_CODE_TO_NAME mappings
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers constants defines GEMSTONE_FLAGS
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers constants defines VALID_FRONTENDS
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers constants defines VALID_REALMS
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers constants defines the complete accepted game-code set
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers public game label compatibility keeps the legacy provider, retired GSX and Test labels separate from launcher overrides
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers public game label compatibility retains the accepted-code order and exact launcher labels
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.data_format returns :legacy_array for array data
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.data_format returns :unknown for other data types
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.data_format returns :yaml_accounts for hash with :accounts key
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.find_character_by_attributes with GST fallback to GS3 falls back to GS3 when GST not found
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.find_character_by_attributes with YAML accounts data finds character and includes account info
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.find_character_by_attributes with legacy array data finds character by name
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.find_character_by_attributes with legacy array data finds character by name and game_code
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.find_character_by_attributes with legacy array data is case insensitive for character names
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.find_character_by_attributes with legacy array data returns empty array when no match
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.format_launch_flag does not depend on the Lich version
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.format_launch_flag emits a flag that resolve_login_args resolves back to the same instance
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.format_launch_flag passes a non-blank code that is not an accepted game code through upcased
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.format_launch_flag returns exactly --GAMECODE for every accepted game code
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.format_launch_flag returns nil for a blank game code
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.format_launch_flag still formats the flag when LICH_VERSION is not defined
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.format_launch_flag upcases lowercase and symbol game codes
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.game_name_from_game_code returns DragonRealms for DR
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.game_name_from_game_code returns GemStone IV for GS3
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.game_name_from_game_code returns default name for unknown codes
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.realm_from_game_code handles case insensitivity
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.realm_from_game_code returns default realm for unknown codes
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.realm_from_game_code returns platinum for GSX
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.realm_from_game_code returns shattered for GSF
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.realm_from_game_code returns test for GST
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.realm_to_game_code returns GS3 for prime
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.realm_to_game_code returns GSF for shattered
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.realm_to_game_code returns GST for test
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.realm_to_game_code returns GSX for platinum
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.realm_to_game_code returns nil for unknown realms
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_headless_frontend assumes Profanity for a detachable client with no frontend flag
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_headless_frontend identifies Saga regardless of the detachable port
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_headless_frontend identifies a Genie client attached to the detachable port
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_headless_frontend is not affected by --fe-version
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_headless_frontend preserves a registered custom frontend for a detachable client
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_headless_frontend resolves the --frontend= forms of Saga and Genie, case-insensitively
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_headless_frontend returns unknown when nothing can attach
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance accepts every documented option alongside --login
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance ignores --fe-version when resolving instance
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance ignores --frontend-caps, which is not a game-instance selector
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance ignores bare --login and dark-mode modifiers when resolving instance
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance ignores every -dir path option alongside --login
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance ignores long-form path modifiers used by legacy CLI options
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance ignores non-instance frontend modifiers that do not imply game instance
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance ignores optional path modifiers used by persistent launcher child sessions
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance ignores runtime transport, bind, and debug options when resolving instance
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance ignores the CLI-only SUKS flag without treating it as a frontend selector
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance ignores the public headless alias when resolving instance
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance rejects retired and nonexistent direct GemStone game codes
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance rejects the retired GemStone Platinum selector
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance returns :__unset when no instance flags present
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance returns DR for --dr (alias)
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance returns DR for --dragonrealms
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance returns DRF for --dragonrealms --fallen
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance returns GS3 for --gemstone
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance returns GS3 for --gs (alias)
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance returns GST for --gemstone --test
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance returns direct game code for --GS3
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_instance returns nil for unknown option-like flags (probable invalid instance intent)
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_login_args does not accept an unregistered long-form frontend selector
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_login_args does not read --keep-fe-string as a game instance
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_login_args does not read --sentinel as a game instance
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_login_args does not report an invalid game code as a resolved instance
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_login_args parses Saga as a frontend selector
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_login_args parses a registered custom frontend through the canonical long form
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_login_args parses extended frontend selectors
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_login_args parses instance, frontend, and custom_launch
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_login_args parses the canonical long-form Saga frontend selector
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_login_args returns :__unset for missing values
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_lookup_frontend ignores the requested frontend for headless CLI saved-entry matching
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_lookup_frontend preserves an unset frontend when no frontend was requested
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_lookup_frontend returns the requested frontend for normal CLI saved-entry matching
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_pipe_frontend keeps the frontend named on the command line
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_pipe_frontend preserves a registered custom frontend
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_pipe_frontend resolves an alias to its canonical frontend
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.resolve_pipe_frontend stays unknown without a frontend flag or with an unregistered one
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.select_best_fit filters by game instance when specified
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.select_best_fit prefers frontend match when specified
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.select_best_fit returns first match when only character specified
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.select_best_fit returns nil for empty array
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.select_best_fit returns nil for invalid game instance
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.select_best_fit returns nil for nil array
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.select_best_fit returns nil when no character name match
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.select_best_fit uses canonical frontend aliases when ranking matches
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.symbolize_keys converts string keys to symbols
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.symbolize_keys handles arrays of hashes
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.symbolize_keys handles nested hashes
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.symbolize_keys returns non-hash/array values unchanged
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.valid_game_code? accepts every canonical GemStone and DragonRealms game code
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.valid_game_code? rejects retired, invented, blank, and non-normalized game codes
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.valid_realm? returns false for unknown realm
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.valid_realm? returns true for platinum
+spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers.valid_realm? returns true for prime
+spec/lib/common/credential_scrub_spec.rb :: Lich::Common::CredentialScrub.shred_file zeroes the bytes before unlinking
+spec/lib/common/frontend_launcher_spec.rb :: Lich::Common::FrontendLauncher builds configured custom commands while retaining connection placeholders
+spec/lib/common/frontend_launcher_spec.rb :: Lich::Common::FrontendLauncher does not confuse literal sentinel-like text with a connection placeholder
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator accepts a Wine frontend override without requiring a Unix execute bit
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator falls back to plutil for a binary application property list
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator finds Avalon in a renamed or versioned macOS application bundle
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator indexes macOS application bundle identifiers once per discovery generation
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator makes an installed Saga selectable on its supported macOS cold-start adapter
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator makes the conventional Linux Saga installation selectable
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator refreshes the macOS application index with the resolution cache
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator rejects directories and non-executable files from PATH
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga is installed as a Linux AppImage finds the renamed AppImage beside a desktop entry left stale by an update
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga is installed as a Linux AppImage honors XDG_DATA_HOME and ignores entries for other applications
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga is installed as a Linux AppImage ignores a dangling symlink left beside the renamed AppImage
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga is installed as a Linux AppImage resolves a custom location from an integrator desktop entry
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga is installed as a Linux AppImage resolves the highest-versioned AppImage in a usual directory
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga.app is outside the scanned macOS application roots does not query Spotlight when the application scan already found Saga
+spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga.app is outside the scanned macOS application roots finds it through Spotlight and verifies the bundle identifier
+spec/lib/common/gui/master_password_change_spec.rb :: Lich::Common::GUI::MasterPasswordChange private methods re_encrypt_all_accounts publishes decryptable accounts with the matching keychain password
+spec/lib/common/map/map_base_spec.rb :: Lich::Common::MapBase.apply_wayto_overrides with personal_map_targets, through the real settings store does not create go2's row when personal_map_targets is empty
+spec/lib/common/map/map_base_spec.rb :: Lich::Common::MapBase.apply_wayto_overrides with personal_map_targets, through the real settings store does not write go2's row again when it already holds the targets
+spec/lib/common/map/map_base_spec.rb :: Lich::Common::MapBase.apply_wayto_overrides with personal_map_targets, through the real settings store gives the same result when applied again, as on the next login
+spec/lib/common/map/map_base_spec.rb :: Lich::Common::MapBase.apply_wayto_overrides with personal_map_targets, through the real settings store keeps go2's own targets and lets a personal target replace one of the same name
+spec/lib/common/map/map_base_spec.rb :: Lich::Common::MapBase.apply_wayto_overrides with personal_map_targets, through the real settings store leaves autostart's own row without custom targets
+spec/lib/common/map/map_base_spec.rb :: Lich::Common::MapBase.apply_wayto_overrides with personal_map_targets, through the real settings store leaves go2's targets alone when personal_map_targets is not a hash
+spec/lib/common/map/map_base_spec.rb :: Lich::Common::MapBase.apply_wayto_overrides with personal_map_targets, through the real settings store stores them in go2's row when autostart applies them
+spec/lib/common/map/map_base_spec.rb :: Lich::Common::MapBase.apply_wayto_overrides with personal_map_targets, through the real settings store stores them in the same row when go2 itself applies them
+spec/lib/common/map/map_base_spec.rb :: Lich::Common::MapBase.apply_wayto_overrides with personal_map_targets, through the real settings store writes them to the database under the current game, not only to the cache
+spec/lib/common/reusable_tcp_server_spec.rb :: Lich::Common::ReusableTCPServer.create when the port is actively held by another socket raises Errno::EADDRINUSE
+spec/lib/common/session_launcher_spec.rb :: Lich::Common::SessionLauncher uses per-launch home_dir for chdir when provided in launch_context
+spec/lib/common/settings_spec.rb :: Lich::Common::Settings Writes through a proxy when another session changed the row replaying the operation on the stored container with a position at or past the end of this session's copy stores what each call does on this session's copy, followed by what another session appended
+spec/lib/common/settings_spec.rb :: Lich::Common::Settings Writes through a proxy when another session changed the row replaying the operation on the stored container with a position counted from the end of an Array changes nothing for a position before the start of this session's copy, however long the stored Array is
+spec/lib/common/settings_spec.rb :: Lich::Common::Settings Writes through a proxy when another session changed the row replaying the operation on the stored container with a position counted from the end of an Array does on this session's copy exactly what the original arguments do
+spec/lib/common/sqlite_connection_spec.rb :: Lich.open_sequel_sqlite lock waits SQLite3::Backup with a lich.db3 connection at one end still finishes the backup when the thread is killed while #finish waits for the Monitor
+spec/lib/common/sqlite_connection_spec.rb :: Lich.open_sequel_sqlite lock waits keeps an unclosed statement on a pooled connection from being freed until it is closed
+spec/lib/common/update/file_writer_spec.rb :: Lich::Util::Update::FileWriter.safe_write when a local file name differs from the written name only in case reports success when the case-only rename fails
+spec/lib/common/windows_command_line_spec.rb :: Lich::Common::WindowsCommandLine round-trips additional arguments to a real child without interpreting shell syntax
+spec/lib/dragonrealms/drinfomon/drexpmonitor_spec.rb :: DRExpMonitor reporter generations keeps the replacement running when stop and start run back to back
+spec/lib/gemcheck_spec.rb :: Lich::GemCheck.run_with_timeout leaves no child behind once it has timed out
+spec/lib/init_startup_dirs_spec.rb :: init.rb startup directory error handling the debug_log block shows the underlying error when not on Windows
+spec/lib/init_startup_dirs_spec.rb :: init.rb startup directory error handling the lich_dir block shows the underlying error when not on Windows
+spec/lib/init_startup_dirs_spec.rb :: init.rb startup directory error handling the temp_dir block shows the underlying error when not on Windows
+spec/lib/lich_display_settings_persistence_spec.rb :: persisted display settings terminates a stuck child and retains its stderr in the timeout diagnostic
+spec/lib/lich_hosts_file_spec.rb :: Lich.hosts_file= (--hosts-file / --hosts-dir) edits and restores the given file instead of the system one
+spec/lib/lich_keep_fe_string_spec.rb :: Lich.keep_fe_string (lib/lich.rb) answers false and logs when the settings read fails, so the login handshake goes on
+spec/lib/lich_keep_fe_string_spec.rb :: Lich.keep_fe_string (lib/lich.rb) defaults to false (replace the client string) when nothing is saved
+spec/lib/lich_keep_fe_string_spec.rb :: Lich.keep_fe_string (lib/lich.rb) persists an assignment and returns it
+spec/lib/lich_keep_fe_string_spec.rb :: Lich.keep_fe_string (lib/lich.rb) reads a saved true/on/yes as true
+spec/lib/lich_keep_fe_string_spec.rb :: Lich.keep_fe_string (lib/lich.rb) reads anything else as false, including words that contain "on"
+spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses accepts a bare string as the message
+spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for cancel without relying on a run block
+spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for no without relying on a run block
+spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for ok without relying on a run block
+spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for raise without relying on a run block
+spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for yes without relying on a run block
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_links defaults off for DragonRealms (plain text, matching roomnumbers.lic)
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_links defaults on for GemStone (clickable command links, current core behavior)
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_links stays unresolved (nil) until a game is identified
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_mono defaults off for GemStone (the proportional game font)
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_mono defaults on for DragonRealms (the classic roomnumbers.lic mono look)
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_mono stays unresolved (nil) until a game is identified
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location accepts each recognized placement value
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location defaults to "line" (the historical below-room line) for DragonRealms
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location falls back to "line" when the persisted value is not a recognized placement
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location ignores an unrecognized assignment and retains the current value
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location normalizes an assigned value to lowercase
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location returns a valid persisted placement from the settings table
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location stays unresolved (nil) until a game is identified
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .follow_description_flag defaults off
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .follow_description_flag normalizes an assigned value to a boolean
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .follow_description_flag returns the persisted value from the settings table
+spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .follow_description_flag stays unresolved (nil) until a game is identified
+spec/lib/reviewed_startup_files_spec.rb :: reviewed startup policy files names the reader file when it raises inside a gem as it loads
+spec/lib/util/gtk_compaction_spec.rb :: Lich::Util::GtkCompaction.install! successful installation pins before forwarding to the original method, not after
+spec/lib/util/gtk_compaction_spec.rb :: Lich::Util::GtkCompaction.install! successful installation pins the block via rb_gc_register_mark_object, called through Fiddle, before forwarding
+spec/lib/util/gtk_compaction_spec.rb :: Lich::Util::GtkCompaction.install! successful installation sets pinning_active true
+spec/lib/webui/http_response_write_deadline_spec.rb :: Lich::WebUI::Server releases the worker and slot of a peer that stops reading a buffered response
+spec/lib/wine_spec.rb :: wine.rb ARGV parsing with controlled load with no explicit wine flags finds a wine executable from PATH without shelling out
+spec/stream_replay/stream_replay_spec.rb :: stream replay goldens replays gs_saga_login.xml (GS) to its golden
+spec/stream_replay/stream_replay_spec.rb :: stream replay: Locate view per front end gives a legacy front end the located room's compass after the Locate view, between two own-room views
