@@ -280,7 +280,8 @@ RSpec.describe Lich::Common::CredentialScrub do
     it 'zeroes the bytes before unlinking' do
       path = File.join(@dir, 'observed.sal')
       original = "KEY=abc123secret\n"
-      File.write(path, original)
+      # binwrite: a text-mode write on Windows would store one more byte (CR).
+      File.binwrite(path, original)
       observed = nil
 
       allow(File).to receive(:delete) { |target| observed = File.binread(target) }

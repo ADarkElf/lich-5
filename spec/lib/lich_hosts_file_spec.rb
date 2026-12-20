@@ -134,7 +134,9 @@ RSpec.describe 'Lich.hosts_file= (--hosts-file / --hosts-dir)' do
       expect(chosen).to eq(path.inspect)
       expect(modified).to eq('true')
       expect(during).to include('127.0.0.1\\t\\tdr.simutronics.net')
-      expect(after).to eq("127.0.0.1\tlocalhost\n".inspect)
+      # modify_hosts and restore_hosts copy in text mode, so on Windows the
+      # restored file has the platform's CRLF line ends.
+      expect(after.gsub('\r\n', '\n')).to eq("127.0.0.1\tlocalhost\n".inspect)
       expect(backup_left).to eq('false')
     end
   end

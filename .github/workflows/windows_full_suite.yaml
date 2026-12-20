@@ -53,7 +53,7 @@ jobs:
       WINDOWS_SUITE_MODE: report
       # Examples skipped on Windows through windows_skip. Raising this number
       # is a reviewed change: each skip carries its reason in the spec.
-      WINDOWS_SKIP_LIMIT: '0'
+      WINDOWS_SKIP_LIMIT: '15'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

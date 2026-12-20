@@ -361,7 +361,7 @@ RSpec.describe Lich::Common::FrontendLauncher do
       }
     )
 
-    expect(described_class.command('vellum')).to eq(
+    expect(described_class.command('vellum', platform_key: :linux)).to eq(
       '/opt/Vellum FE/vellum --port=%port% --key=%key% --profile Test\\ profile'
     )
   end
@@ -396,7 +396,7 @@ RSpec.describe Lich::Common::FrontendLauncher do
       }
     }
 
-    expect(described_class.with_additional_arguments('frontend', definition)).to eq(
+    expect(described_class.with_additional_arguments('frontend', definition, platform_key: :linux)).to eq(
       'frontend LICH_FRONTEND_KEY_PLACEHOLDER --key=%key%'
     )
   end
