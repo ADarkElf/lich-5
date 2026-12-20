@@ -1,0 +1,98 @@
+# Full Ruby suite on Windows, as a measurement.
+#
+# Linux runs every spec on every pull request (ci.yml). Windows ran only the
+# WebUI paths in windows_webui.yaml. This job runs all of spec/ on the hosted
+# Windows runner with the production runtime, compares the result with
+# .github/windows_known_failures.txt, and reports:
+#   - failures that are not on the list (new Windows breakage)
+#   - list entries that passed (fixed, or flaky)
+#   - how many examples are skipped on Windows, against a pinned limit
+#
+# WINDOWS_SUITE_MODE below is "report": the job states what it found and does
+# not fail a pull request. It is not part of ci-gate. The plan for making it
+# required is in the Windows RFC (elanthia-online/lich-5#2708): "ratchet" once
+# the flake rate is known, "required" when the list is empty.
+#
+# A run can also be started by hand on any branch.
+name: Windows full suite
+
+on:
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'spec/**'
+      - 'lich.rbw'
+      - 'Gemfile'
+      - 'Gemfile.lock'
+      - '.gitattributes'
+      - '.github/workflows/windows_full_suite.yaml'
+      - '.github/scripts/windows_full_suite.rb'
+      - '.github/scripts/windows_full_suite_report.rb'
+      - '.github/scripts/windows_runtime_prepare.ps1'
+      - '.github/windows_known_failures.txt'
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  windows_full_suite:
+    name: Windows full Ruby suite (report only)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      # Same slow-example allowance the Linux four-worker job uses.
+      RSPEC_SLOW_EXAMPLE_SECONDS: '60'
+      WINDOWS_SUITE_MODE: report
+      # Examples skipped on Windows through windows_skip. Raising this number
+      # is a reviewed change: each skip carries its reason in the spec.
+      WINDOWS_SKIP_LIMIT: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '4.0.10'
+          windows-toolchain: none
+          bundler: none
+          bundler-cache: false
+      - name: Prepare the production Windows runtime
+        shell: pwsh
+        run: ./.github/scripts/windows_runtime_prepare.ps1
+      - name: Install RSpec separately from the runtime
+        shell: pwsh
+        run: |
+          # Test tooling must not select or replace production runtime gems.
+          $toolHome = Join-Path $env:RUNNER_TEMP 'lich-test-gems'
+          & gem install rspec --version 3.13.2 --no-document --install-dir $toolHome
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $runtimePaths = & ruby -e 'puts Gem.path.join(File::PATH_SEPARATOR)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "GEM_PATH=$toolHome$([IO.Path]::PathSeparator)$runtimePaths" | Out-File $env:GITHUB_ENV -Append
+          (Join-Path $toolHome 'bin') | Out-File $env:GITHUB_PATH -Append
+      - name: Run every spec file with a per-file time limit
+        shell: pwsh
+        run: |
+          & ruby .github/scripts/windows_full_suite.rb
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compare with the known failures
+        shell: pwsh
+        run: |
+          & ruby .github/scripts/windows_full_suite_report.rb
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload full-suite results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-full-${{ github.sha }}-${{ github.run_attempt }}
+          path: tmp/windows-full/
+          if-no-files-found: warn
+          retention-days: 14
