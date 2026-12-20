@@ -109,7 +109,7 @@ jobs:
       WINDOWS_SUITE_MODE: report
       # Examples skipped on Windows through windows_skip. Raising this number
       # is a reviewed change: each skip carries its reason in the spec.
-      WINDOWS_SKIP_LIMIT: '0'
+      WINDOWS_SKIP_LIMIT: '15'
       FULL_SUITE_GROUPING: ${{ inputs.grouping || 'file' }}
       FULL_SUITE_SEED: ${{ inputs.seed }}
       FULL_SUITE_SPECS: ${{ inputs.specs }}

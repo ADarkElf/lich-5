@@ -23,47 +23,22 @@
 #
 # The file lives under spec/ so a change to it alone is a test-only change:
 # it runs the Windows job and does not start a release.
-spec/lib/common/authentication/launch_data_spec.rb :: Lich::Common::Authentication::LaunchData.prepare with a registered custom frontend derives custom launch data and the stable frontend identity from its definition
-spec/lib/common/credential_scrub_spec.rb :: Lich::Common::CredentialScrub.shred_file zeroes the bytes before unlinking
-spec/lib/common/frontend_launcher_spec.rb :: Lich::Common::FrontendLauncher builds configured custom commands while retaining connection placeholders
-spec/lib/common/frontend_launcher_spec.rb :: Lich::Common::FrontendLauncher does not confuse literal sentinel-like text with a connection placeholder
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator accepts a Wine frontend override without requiring a Unix execute bit
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator falls back to plutil for a binary application property list
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator finds Avalon in a renamed or versioned macOS application bundle
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator indexes macOS application bundle identifiers once per discovery generation
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator makes an installed Saga selectable on its supported macOS cold-start adapter
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator makes the conventional Linux Saga installation selectable
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator refreshes the macOS application index with the resolution cache
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator rejects directories and non-executable files from PATH
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga is installed as a Linux AppImage finds the renamed AppImage beside a desktop entry left stale by an update
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga is installed as a Linux AppImage honors XDG_DATA_HOME and ignores entries for other applications
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga is installed as a Linux AppImage ignores a dangling symlink left beside the renamed AppImage
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga is installed as a Linux AppImage resolves a custom location from an integrator desktop entry
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga is installed as a Linux AppImage resolves the highest-versioned AppImage in a usual directory
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga.app is outside the scanned macOS application roots does not query Spotlight when the application scan already found Saga
-spec/lib/common/frontend_locator_spec.rb :: Lich::Common::FrontendLocator when Saga.app is outside the scanned macOS application roots finds it through Spotlight and verifies the bundle identifier
 spec/lib/common/gui/master_password_change_spec.rb :: Lich::Common::GUI::MasterPasswordChange private methods re_encrypt_all_accounts publishes decryptable accounts with the matching keychain password
 spec/lib/common/reusable_tcp_server_spec.rb :: Lich::Common::ReusableTCPServer.create when the port is actively held by another socket raises Errno::EADDRINUSE
-spec/lib/common/session_launcher_spec.rb :: Lich::Common::SessionLauncher uses per-launch home_dir for chdir when provided in launch_context
 spec/lib/common/settings_spec.rb :: Lich::Common::Settings Writes through a proxy when another session changed the row replaying the operation on the stored container with a position at or past the end of this session's copy stores what each call does on this session's copy, followed by what another session appended
 spec/lib/common/settings_spec.rb :: Lich::Common::Settings Writes through a proxy when another session changed the row replaying the operation on the stored container with a position counted from the end of an Array changes nothing for a position before the start of this session's copy, however long the stored Array is
 spec/lib/common/settings_spec.rb :: Lich::Common::Settings Writes through a proxy when another session changed the row replaying the operation on the stored container with a position counted from the end of an Array does on this session's copy exactly what the original arguments do
-spec/lib/common/update/file_writer_spec.rb :: Lich::Util::Update::FileWriter.safe_write when a local file name differs from the written name only in case reports success when the case-only rename fails
 spec/lib/common/windows_command_line_spec.rb :: Lich::Common::WindowsCommandLine round-trips additional arguments to a real child without interpreting shell syntax
 spec/lib/dragonrealms/drinfomon/drexpmonitor_spec.rb :: DRExpMonitor reporter generations keeps the replacement running when stop and start run back to back
 spec/lib/gemcheck_spec.rb :: Lich::GemCheck.run_with_timeout leaves no child behind once it has timed out
-spec/lib/lich_hosts_file_spec.rb :: Lich.hosts_file= (--hosts-file / --hosts-dir) edits and restores the given file instead of the system one
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses accepts a bare string as the message
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for cancel without relying on a run block
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for no without relying on a run block
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for ok without relying on a run block
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for raise without relying on a run block
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for yes without relying on a run block
-spec/lib/reviewed_startup_files_spec.rb :: reviewed startup policy files names the reader file when it raises inside a gem as it loads
 spec/lib/util/gtk_compaction_spec.rb :: Lich::Util::GtkCompaction.install! successful installation pins before forwarding to the original method, not after
 spec/lib/util/gtk_compaction_spec.rb :: Lich::Util::GtkCompaction.install! successful installation pins the block via rb_gc_register_mark_object, called through Fiddle, before forwarding
 spec/lib/util/gtk_compaction_spec.rb :: Lich::Util::GtkCompaction.install! successful installation sets pinning_active true
 spec/lib/webui/http_response_write_deadline_spec.rb :: Lich::WebUI::Server releases the worker and slot of a peer that stops reading a buffered response
-spec/lib/wine_spec.rb :: wine.rb ARGV parsing with controlled load with no explicit wine flags finds a wine executable from PATH without shelling out
-spec/stream_replay/stream_replay_spec.rb :: stream replay goldens replays gs_saga_login.xml (GS) to its golden
 spec/stream_replay/stream_replay_spec.rb :: stream replay: Locate view per front end gives a legacy front end the located room's compass after the Locate view, between two own-room views

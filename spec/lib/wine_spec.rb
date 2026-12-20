@@ -3,6 +3,7 @@
 require 'rspec'
 require 'fileutils'
 require 'tmpdir'
+require_relative '../support/windows_skip'
 
 # These tests verify wine.rb behavior using file content analysis
 # and targeted load tests where stubbing works reliably.
@@ -137,6 +138,7 @@ RSpec.describe 'wine.rb' do
       end
 
       it 'finds a wine executable from PATH without shelling out' do
+        windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
         path_dir = Dir.mktmpdir('wine-path')
         wine_bin = File.join(path_dir, 'wine')
         begin

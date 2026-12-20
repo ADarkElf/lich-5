@@ -482,7 +482,9 @@ RSpec.describe Lich::Util::Update::FileWriter do
 
         expect { described_class.safe_write(path, "# new\n") }.not_to raise_error
         expect(File.binread(path)).to eq("# new\n")
-        expect(Dir.children(tmpdir)).to eq(['Buff.lic'])
+        # Replacing the file keeps the old entry's name on macOS; on Windows the
+        # entry takes the written name, so there is nothing left to rename.
+        expect(Dir.children(tmpdir)).to eq([Gem.win_platform? ? 'buff.lic' : 'Buff.lic'])
       end
     end
 

@@ -449,7 +449,7 @@ RSpec.describe Lich::Common::SessionLauncher do
       '--GST',
       '--stormfront',
       '--custom-launch=/path/to/custom',
-      hash_including(chdir: '/tmp/override-home')
+      hash_including(chdir: File.expand_path('/tmp/override-home'))
     )
   end
 

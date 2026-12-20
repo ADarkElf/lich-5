@@ -15,7 +15,9 @@ module StreamReplay
     attr_reader :path, :header_lines, :body_lines, :game
 
     def self.load(path)
-      new(path, File.read(path))
+      # Binary mode: the streams hold the game's own CRLF line ends, which a
+      # text-mode read on Windows would turn into LF.
+      new(path, File.read(path, mode: 'rb', encoding: 'UTF-8'))
     end
 
     def initialize(path, raw)
