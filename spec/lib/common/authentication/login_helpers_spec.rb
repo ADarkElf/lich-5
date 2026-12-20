@@ -22,8 +22,13 @@ end unless defined?(Lich)
 module Lich
   module Util
     unless respond_to?(:install_gem_requirements)
-      def self.install_gem_requirements(_gems)
-        # no-op for tests
+      # Requires what it is asked for, as spec_helper.rb's stand-in does. On Windows
+      # windows_credential_manager.rb asks for ffi and then extends FFI::Library, so
+      # a no-op here leaves FFI undefined, the manager cannot load, and the real
+      # keychain fence refuses every example in this file.
+      def self.install_gem_requirements(gems)
+        gems.each { |name, should_require| require name if should_require }
+        true
       end
     end
   end
