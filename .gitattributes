@@ -29,3 +29,8 @@ Gemfile.lock     export-ignore
 # third, let's ignore a file in a directory
 
 # next up, consider normalized line endings
+
+# RuntimeGemContract reads the lock's checksums line by line. A Windows checkout
+# with core.autocrlf would give it CRLF and it would find none.
+Gemfile.lock     text eol=lf
+.github/windows_known_failures.txt text eol=lf

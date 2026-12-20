@@ -8,6 +8,10 @@ require 'socket'
 require 'rubygems/package'
 require 'stringio'
 require 'tmpdir'
+# RubyGems loads YAML the first time it reads a gem package. The examples
+# below stub Gem::Specification lookups, and with a stub in place RubyGems
+# cannot activate psych for itself, so YAML is loaded here, before any stub.
+require 'yaml'
 
 require_relative '../../lib/dependency_recovery'
 require_relative '../../lib/archive'
