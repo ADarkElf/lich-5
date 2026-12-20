@@ -4,6 +4,7 @@ require 'fileutils'
 require 'tmpdir'
 require_relative '../../../lib/common/front-end'
 require_relative '../../../lib/common/frontend_locator'
+require_relative '../../support/windows_skip'
 
 RSpec.describe Lich::Common::FrontendLocator do
   let(:frontend) { Lich::Common::Frontend }
@@ -90,6 +91,7 @@ RSpec.describe Lich::Common::FrontendLocator do
   end
 
   it 'finds Avalon in a renamed or versioned macOS application bundle' do
+    windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
     Dir.mktmpdir do |applications|
       avalon = mac_application(
         applications,
@@ -115,6 +117,7 @@ RSpec.describe Lich::Common::FrontendLocator do
   end
 
   it 'makes an installed Saga selectable on its supported macOS cold-start adapter' do
+    windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
     Dir.mktmpdir do |applications|
       mac_application(
         applications,
@@ -136,7 +139,8 @@ RSpec.describe Lich::Common::FrontendLocator do
   end
 
   it 'makes the conventional Linux Saga installation selectable' do
-    saga = '/opt/Saga/saga'
+    # expand_path: the locator expands its candidates, which adds a drive on Windows.
+    saga = File.expand_path('/opt/Saga/saga')
     locator = described_class.new(
       platform_key: :linux,
       environment: { 'PATH' => '' }
@@ -307,6 +311,9 @@ RSpec.describe Lich::Common::FrontendLocator do
       platform_key: :windows,
       environment: { 'PATH' => '' }
     )
+    # An empty registry: on a Windows host the real one may hold an installed Saga.
+    stub_windows_registry(HKEY_CURRENT_USER: {}, HKEY_LOCAL_MACHINE: {})
+    allow(locator).to receive(:require).with('win32/registry').and_return(true)
 
     expect(locator.resolve('saga')).to be_nil
   end
@@ -318,6 +325,9 @@ RSpec.describe Lich::Common::FrontendLocator do
         platform_key: :windows,
         environment: { 'PATH' => '', 'localappdata' => directory }
       )
+      # An empty registry: on a Windows host the real one may hold an installed Saga.
+      stub_windows_registry(HKEY_CURRENT_USER: {}, HKEY_LOCAL_MACHINE: {})
+      allow(locator).to receive(:require).with('win32/registry').and_return(true)
 
       expect(locator.resolve('saga').executable_path).to eq(File.realpath(saga))
       expect(locator.selectable?('saga')).to be(true)
@@ -331,12 +341,16 @@ RSpec.describe Lich::Common::FrontendLocator do
         platform_key: :windows,
         environment: { 'PATH' => '', 'programfiles(x86)' => directory }
       )
+      # An empty registry: on a Windows host the real one may hold an installed Saga.
+      stub_windows_registry(HKEY_CURRENT_USER: {}, HKEY_LOCAL_MACHINE: {})
+      allow(locator).to receive(:require).with('win32/registry').and_return(true)
 
       expect(locator.resolve('saga').executable_path).to eq(File.realpath(saga))
     end
   end
 
   it 'rejects directories and non-executable files from PATH' do
+    windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
     Dir.mktmpdir do |directory|
       FileUtils.mkdir_p(File.join(directory, 'Wrayth.exe'))
       File.write(File.join(directory, 'StormFront.exe'), 'not executable')
@@ -516,6 +530,7 @@ RSpec.describe Lich::Common::FrontendLocator do
     end
 
     it 'resolves the highest-versioned AppImage in a usual directory' do
+      windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
       Dir.mktmpdir do |home|
         appimage(File.join(home, 'Applications'), 'Saga-0.9.12-x86_64.AppImage')
         newest = appimage(File.join(home, 'Applications'), 'Saga-0.10.8-x86_64.AppImage', mtime: Time.now - 3600)
@@ -542,6 +557,7 @@ RSpec.describe Lich::Common::FrontendLocator do
     end
 
     it 'ignores a dangling symlink left beside the renamed AppImage' do
+      windows_skip 'needs symlinks, which Windows allows only with a privilege'
       Dir.mktmpdir do |home|
         directory = File.join(home, 'Applications')
         updated = appimage(directory, 'Saga-0.10.8-x86_64.AppImage')
@@ -564,6 +580,7 @@ RSpec.describe Lich::Common::FrontendLocator do
     end
 
     it 'resolves a custom location from an integrator desktop entry' do
+      windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
       Dir.mktmpdir do |home|
         custom = appimage(File.join(home, 'games', 'saga client'), 'saga.appimage')
         desktop_entry(home, 'appimagekit_0123-Saga.desktop', <<~DESKTOP)
@@ -586,6 +603,7 @@ RSpec.describe Lich::Common::FrontendLocator do
     end
 
     it 'finds the renamed AppImage beside a desktop entry left stale by an update' do
+      windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
       Dir.mktmpdir do |home|
         directory = File.join(home, 'games')
         updated = appimage(directory, 'Saga-0.10.8-x86_64.AppImage')
@@ -600,6 +618,7 @@ RSpec.describe Lich::Common::FrontendLocator do
     end
 
     it 'honors XDG_DATA_HOME and ignores entries for other applications' do
+      windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
       Dir.mktmpdir do |home|
         other = appimage(File.join(home, 'tools'), 'Other.AppImage')
         data_home = File.join(home, 'xdg')
@@ -629,6 +648,7 @@ RSpec.describe Lich::Common::FrontendLocator do
     end
 
     it 'finds it through Spotlight and verifies the bundle identifier' do
+      windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
       Dir.mktmpdir do |root|
         downloads = File.join(root, 'Downloads')
         saga = mac_application(downloads, name: 'Saga', bundle_id: 'com.auchand.saga', executable_name: 'Saga')
@@ -673,6 +693,7 @@ RSpec.describe Lich::Common::FrontendLocator do
     end
 
     it 'does not query Spotlight when the application scan already found Saga' do
+      windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
       Dir.mktmpdir do |applications|
         mac_application(applications, name: 'Saga', bundle_id: 'com.auchand.saga', executable_name: 'Saga')
         spotlight = ->(_bundle_id) { raise 'Spotlight consulted' }
@@ -722,6 +743,7 @@ RSpec.describe Lich::Common::FrontendLocator do
   end
 
   it 'accepts a Wine frontend override without requiring a Unix execute bit' do
+    windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
     Dir.mktmpdir do |directory|
       wrayth = File.join(directory, 'Wrayth.exe')
       File.write(wrayth, 'PE executable')
@@ -774,6 +796,7 @@ RSpec.describe Lich::Common::FrontendLocator do
   end
 
   it 'falls back to plutil for a binary application property list' do
+    windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
     Dir.mktmpdir do |applications|
       bundle = File.join(applications, 'Saga binary.app')
       saga = executable(File.join(bundle, 'Contents', 'MacOS', 'Saga'))
@@ -795,6 +818,7 @@ RSpec.describe Lich::Common::FrontendLocator do
   end
 
   it 'indexes macOS application bundle identifiers once per discovery generation' do
+    windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
     Dir.mktmpdir do |applications|
       mac_application(
         applications,
@@ -825,6 +849,7 @@ RSpec.describe Lich::Common::FrontendLocator do
   end
 
   it 'refreshes the macOS application index with the resolution cache' do
+    windows_skip 'needs the POSIX execute bit: Windows decides by file extension'
     Dir.mktmpdir do |applications|
       locator = described_class.new(
         platform_key: :darwin,

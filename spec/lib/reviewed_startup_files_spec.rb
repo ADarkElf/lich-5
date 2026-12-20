@@ -180,7 +180,8 @@ RSpec.describe 'reviewed startup policy files' do
     reader = tracked_reader.call.grep(reader_pattern)
     output, error, status = run_reviewed(reviewed + reader, root, extract_program, parent: windows_parent) do |dir|
       path = File.join(dir, 'lib/archive/zip.rb')
-      File.binwrite(path, File.binread(path).sub("require 'zlib'\n", "require 'zlib'\nFileUtils.mkdir_p(nil)\n"))
+      # \r?: a Windows checkout with core.autocrlf has CRLF line endings.
+      File.binwrite(path, File.binread(path).sub(/require 'zlib'\r?\n/, "require 'zlib'\nFileUtils.mkdir_p(nil)\n"))
     end
     expect(status).to be_success, error
     raised, message = output.lines(chomp: true)

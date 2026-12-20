@@ -174,6 +174,8 @@ RSpec.describe Lich::Common::Authentication::LaunchData do
             additional_arguments: ['--connect=%port%', '--key=%key%']
           }
         )
+        # The flat CUSTOMLAUNCH form is the POSIX one; Windows carries argv instead.
+        allow(Lich::Common::Frontend).to receive(:platform_key).and_return(:linux)
 
         result = described_class.prepare(auth_data, 'vellum')
 
