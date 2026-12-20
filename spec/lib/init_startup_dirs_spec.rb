@@ -21,6 +21,10 @@ RSpec.describe 'init.rb startup directory error handling' do
           def self.GetVersionEx = { dwMajorVersion: 10 }
           def self.isXP? = false
         end
+      elsif defined?(Win32)
+        # Ruby on Windows defines its own Win32 module at startup. Without
+        # this the block under test takes its Windows branch there.
+        Object.send(:remove_const, :Win32)
       end
       module Lich
         MESSAGES = []

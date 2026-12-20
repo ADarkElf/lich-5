@@ -39,39 +39,13 @@ spec/lib/common/update/file_writer_spec.rb :: Lich::Util::Update::FileWriter.saf
 spec/lib/common/windows_command_line_spec.rb :: Lich::Common::WindowsCommandLine round-trips additional arguments to a real child without interpreting shell syntax
 spec/lib/dragonrealms/drinfomon/drexpmonitor_spec.rb :: DRExpMonitor reporter generations keeps the replacement running when stop and start run back to back
 spec/lib/gemcheck_spec.rb :: Lich::GemCheck.run_with_timeout leaves no child behind once it has timed out
-spec/lib/init_startup_dirs_spec.rb :: init.rb startup directory error handling the debug_log block shows the underlying error when not on Windows
-spec/lib/init_startup_dirs_spec.rb :: init.rb startup directory error handling the lich_dir block shows the underlying error when not on Windows
-spec/lib/init_startup_dirs_spec.rb :: init.rb startup directory error handling the temp_dir block shows the underlying error when not on Windows
-spec/lib/lich_display_settings_persistence_spec.rb :: persisted display settings terminates a stuck child and retains its stderr in the timeout diagnostic
 spec/lib/lich_hosts_file_spec.rb :: Lich.hosts_file= (--hosts-file / --hosts-dir) edits and restores the given file instead of the system one
-spec/lib/lich_keep_fe_string_spec.rb :: Lich.keep_fe_string (lib/lich.rb) answers false and logs when the settings read fails, so the login handshake goes on
-spec/lib/lich_keep_fe_string_spec.rb :: Lich.keep_fe_string (lib/lich.rb) defaults to false (replace the client string) when nothing is saved
-spec/lib/lich_keep_fe_string_spec.rb :: Lich.keep_fe_string (lib/lich.rb) persists an assignment and returns it
-spec/lib/lich_keep_fe_string_spec.rb :: Lich.keep_fe_string (lib/lich.rb) reads a saved true/on/yes as true
-spec/lib/lich_keep_fe_string_spec.rb :: Lich.keep_fe_string (lib/lich.rb) reads anything else as false, including words that contain "on"
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses accepts a bare string as the message
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for cancel without relying on a run block
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for no without relying on a run block
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for ok without relying on a run block
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for raise without relying on a run block
 spec/lib/lich_msgbox_spec.rb :: Lich.msgbox GTK responses destroys the dialog for yes without relying on a run block
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_links defaults off for DragonRealms (plain text, matching roomnumbers.lic)
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_links defaults on for GemStone (clickable command links, current core behavior)
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_links stays unresolved (nil) until a game is identified
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_mono defaults off for GemStone (the proportional game font)
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_mono defaults on for DragonRealms (the classic roomnumbers.lic mono look)
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_room_mono stays unresolved (nil) until a game is identified
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location accepts each recognized placement value
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location defaults to "line" (the historical below-room line) for DragonRealms
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location falls back to "line" when the persisted value is not a recognized placement
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location ignores an unrecognized assignment and retains the current value
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location normalizes an assigned value to lowercase
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location returns a valid persisted placement from the settings table
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .display_roomid_location stays unresolved (nil) until a game is identified
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .follow_description_flag defaults off
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .follow_description_flag normalizes an assigned value to a boolean
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .follow_description_flag returns the persisted value from the settings table
-spec/lib/lich_room_display_settings_spec.rb :: Lich.display_room_* real getters (lib/lich.rb) .follow_description_flag stays unresolved (nil) until a game is identified
 spec/lib/reviewed_startup_files_spec.rb :: reviewed startup policy files names the reader file when it raises inside a gem as it loads
 spec/lib/util/gtk_compaction_spec.rb :: Lich::Util::GtkCompaction.install! successful installation pins before forwarding to the original method, not after
 spec/lib/util/gtk_compaction_spec.rb :: Lich::Util::GtkCompaction.install! successful installation pins the block via rb_gc_register_mark_object, called through Fiddle, before forwarding

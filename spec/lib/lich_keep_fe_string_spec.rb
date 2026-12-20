@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../spec_helper'
-require 'rbconfig'
-require 'shellwords'
+require_relative '../support/child_ruby'
 
 # The real Lich.keep_fe_string getter/setter from lib/lich.rb. The suite mocks
 # Lich, so (as in lich_room_display_settings_spec.rb) each case loads the real
@@ -33,7 +32,7 @@ RSpec.describe 'Lich.keep_fe_string (lib/lich.rb)' do
       #{body}
     RUBY
 
-    `#{Shellwords.escape(RbConfig.ruby)} -e #{Shellwords.escape(script)}`
+    ChildRuby.capture(script)
   end
 
   it 'defaults to false (replace the client string) when nothing is saved' do

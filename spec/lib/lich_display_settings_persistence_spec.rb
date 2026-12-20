@@ -47,8 +47,9 @@ RSpec.describe 'persisted display settings' do
         %w[TERM KILL].each do |signal|
           begin
             Process.kill(signal, child.pid)
-          rescue Errno::ESRCH
-            # The child exited between the deadline check and the signal.
+          rescue Errno::ESRCH, Errno::EINVAL
+            # ESRCH: the child exited between the deadline check and the signal.
+            # EINVAL: Windows has no TERM; the KILL that follows ends the child.
           end
           break if child.join(1)
         end
