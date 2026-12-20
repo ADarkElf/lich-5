@@ -1192,6 +1192,9 @@ RSpec.describe Lich::Common::MapBase do
         end
         @saved_settings_state.each { |ivar, value| settings_module.instance_variable_set(ivar, value) }
         store.instance_variable_get(:@db)&.disconnect
+        # The adapter's data_version connection; Windows will not remove a
+        # folder that still holds an open file.
+        store.instance_variable_get(:@version_db)&.close
         FileUtils.remove_entry(store_dir) if Dir.exist?(store_dir)
       end
 

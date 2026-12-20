@@ -482,6 +482,9 @@ RSpec.describe 'Lich.open_sequel_sqlite lock waits' do
     db.synchronize do |conn|
       expect(conn.instance_variable_get(:@lich_open_statements).keys).to contain_exactly(refs[0], refs[1])
     end
+    # An open statement keeps the database file open, and Windows will not
+    # remove the temp folder while it is.
+    [refs[0], refs[1]].each(&:close)
   end
 
   it 'does not hold a statement on a plain sqlite3 connection open after it is dropped' do
@@ -1377,8 +1380,11 @@ RSpec.describe 'Lich.open_sequel_sqlite lock waits' do
       step_result = nil
       in_ensure = false
       finished = false
+      # Kept so the after hook closes it: the killed thread never reaches
+      # dst.close, and Windows will not remove a folder holding an open file.
+      dst = SQLite3::Database.new(copy_path)
+      @raw << dst
       worker = Thread.new do
-        dst = SQLite3::Database.new(copy_path)
         backup = SQLite3::Backup.new(dst, 'main', shared, 'main')
         begin
           step_result = backup.step(5)
