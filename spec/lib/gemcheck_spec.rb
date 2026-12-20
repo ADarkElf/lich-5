@@ -905,6 +905,10 @@ RSpec.describe Lich::GemCheck do
     end
 
     before do
+      # These examples describe the Bundler declaration path. On Windows the
+      # real self_healing_supported? is true and required_dependencies reads the
+      # repository Gemfile through RuntimeGemContract, never the double below.
+      allow(described_class).to receive(:self_healing_supported?).and_return(false)
       allow(bundler).to receive(:definition).and_return(definition)
       allow(Gem::Specification).to receive(:find_all_by_name)
         .with('sqlite3', anything).and_return([double('spec')])
@@ -1264,6 +1268,10 @@ RSpec.describe Lich::GemCheck do
     end
 
     before do
+      # These examples describe the Bundler declaration path. On Windows the
+      # real self_healing_supported? is true and required_dependencies reads the
+      # repository Gemfile through RuntimeGemContract, never the double below.
+      allow(described_class).to receive(:self_healing_supported?).and_return(false)
       allow(bundler).to receive(:definition).and_return(
         double('definition', current_dependencies: [present_dep, missing_dep, out_of_scope_dep])
       )
