@@ -3,7 +3,7 @@
 # Linux runs every spec on every pull request (ci.yml). Windows ran only the
 # WebUI paths in windows_webui.yaml. This job runs all of spec/ on the hosted
 # Windows runner with the production runtime, compares the result with
-# .github/windows_known_failures.txt, and reports:
+# spec/support/windows_known_failures.txt, and reports:
 #   - failures that are not on the list (new Windows breakage)
 #   - list entries that passed (fixed, or flaky)
 #   - how many examples are skipped on Windows, against a pinned limit
@@ -29,7 +29,7 @@ on:
       - '.github/scripts/windows_full_suite.rb'
       - '.github/scripts/windows_full_suite_report.rb'
       - '.github/scripts/windows_runtime_prepare.ps1'
-      - '.github/windows_known_failures.txt'
+      - 'spec/support/windows_known_failures.txt'
   push:
     branches:
       - main

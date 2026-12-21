@@ -33,4 +33,4 @@ Gemfile.lock     export-ignore
 # RuntimeGemContract reads the lock's checksums line by line. A Windows checkout
 # with core.autocrlf would give it CRLF and it would find none.
 Gemfile.lock     text eol=lf
-.github/windows_known_failures.txt text eol=lf
+spec/support/windows_known_failures.txt text eol=lf

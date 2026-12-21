@@ -5,14 +5,14 @@
 #
 #   ruby .github/scripts/windows_full_suite_report.rb
 #
-# The list (.github/windows_known_failures.txt) holds one failing example per
+# The list (spec/support/windows_known_failures.txt) holds one failing example per
 # line, as "spec file :: full description". Line numbers move; descriptions
 # do not. A change that fixes examples deletes their lines, and this report
 # says whether the run agrees.
 #
 # Environment:
 #   FULL_SUITE_OUT        results directory (default tmp/windows-full)
-#   WINDOWS_KNOWN_LIST    the list (default .github/windows_known_failures.txt)
+#   WINDOWS_KNOWN_LIST    the list (default spec/support/windows_known_failures.txt)
 #   WINDOWS_SUITE_MODE    report   never fails (measurement)
 #                         ratchet  fails on a failure that is not on the list,
 #                                  a file that did not finish, or too many skips
@@ -146,7 +146,7 @@ if $PROGRAM_NAME == __FILE__
   out_dir = ENV.fetch('FULL_SUITE_OUT', 'tmp/windows-full')
   report = WindowsFullSuiteReport.load(
     out_dir: out_dir,
-    list_path: ENV.fetch('WINDOWS_KNOWN_LIST', '.github/windows_known_failures.txt'),
+    list_path: ENV.fetch('WINDOWS_KNOWN_LIST', 'spec/support/windows_known_failures.txt'),
     mode: ENV.fetch('WINDOWS_SUITE_MODE', 'report'),
     skip_limit: Integer(ENV.fetch('WINDOWS_SKIP_LIMIT', '0'))
   )

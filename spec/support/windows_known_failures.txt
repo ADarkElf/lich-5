@@ -1,15 +1,28 @@
-# Examples that fail in the full-suite Windows job (windows_full_suite.yaml).
+# Examples that fail in the full-suite Windows job (.github/workflows/windows_full_suite.yaml).
 #
-# One per line: spec file, " :: ", the example full description. The job
-# compares every run with this list (windows_full_suite_report.rb) and reports
-# failures that are not here and entries that passed.
+# One per line: spec file, " :: ", the example's full description. The job
+# compares every run with this list (.github/scripts/windows_full_suite_report.rb)
+# and reports failures that are not here and what became of each entry.
 #
-# A change that fixes examples deletes their lines. Nothing is added here to
-# make a new failure go away: fix it, or skip it with windows_skip and a reason.
-# The job becomes a required check when this list is empty.
+# Where the numbers come from
+# - Baseline: the hosted Windows run of main at 7bae9161 on 2026-12-19 failed
+#   217 examples.
+# - The change that added this file also fixed the 25 of them that came from
+#   gem handling in the specs (gemcheck_spec.rb, dependency_recovery_spec.rb),
+#   so the list started at 192.
+# - Every later change that fixes examples deletes their lines in the same
+#   change.
 #
-# First written from the hosted run of main at 7bae9161 (217 failures), less
-# the 25 this file arrived with fixes for.
+# Passed is not the same as skipped
+# - An entry leaves this list because its example now passes on Windows.
+# - An example that cannot mean anything on Windows is skipped with
+#   windows_skip (spec/support/windows_skip.rb) and a reason. Its line is
+#   deleted too, but a skip repairs nothing: the report counts skips on their
+#   own, against WINDOWS_SKIP_LIMIT, and never under "passed".
+# - Nothing is added here to make a new failure go away.
+#
+# The file lives under spec/ so a change to it alone is a test-only change:
+# it runs the Windows job and does not start a release.
 spec/lib/common/authentication/launch_data_spec.rb :: Lich::Common::Authentication::LaunchData.prepare with a registered custom frontend derives custom launch data and the stable frontend identity from its definition
 spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers CUSTOM_LAUNCH_PATTERN does not match without value
 spec/lib/common/authentication/login_helpers_spec.rb :: Lich::Common::Authentication::LoginHelpers CUSTOM_LAUNCH_PATTERN extracts custom launch value
