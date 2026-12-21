@@ -4,47 +4,103 @@
 # WebUI paths in windows_webui.yaml. This job runs all of spec/ on the hosted
 # Windows runner with the production runtime, compares the result with
 # spec/support/windows_known_failures.txt, and reports:
+#   - whether the run is a complete measurement at all
 #   - failures that are not on the list (new Windows breakage)
-#   - list entries that passed (fixed, or flaky)
+#   - what became of each list entry: failed again, passed, skipped, pending
 #   - how many examples are skipped on Windows, against a pinned limit
 #
 # WINDOWS_SUITE_MODE below is "report": the job states what it found and does
-# not fail a pull request. It is not part of ci-gate. The plan for making it
-# required is in the Windows RFC (elanthia-online/lich-5#2708): "ratchet" once
-# the flake rate is known, "required" when the list is empty.
+# not fail a pull request. It is not part of ci-gate, has no schedule and
+# changes no release behaviour. The plan for making it required is in the
+# Windows RFC (elanthia-online/lich-5#2708).
 #
-# A run can also be started by hand on any branch.
+# Which changes run it
+# - The "select" job makes the decision the Linux suite makes: it reads the
+#   ignore set from the preflight step in ci.yml (windows_full_suite_select.rb),
+#   so a docs-only change skips both suites. Two paths select this job though
+#   the Linux suite ignores them: this file and .gitattributes (the line ends
+#   of the Windows checkout). The runner scripts and the list are outside the
+#   Linux ignore set already.
+# - The workflow starts on every pull request, so a change that selects no
+#   tests still gets a visible summary saying so.
+# - If the changed files cannot be listed, the select job fails. It never
+#   reports a skip it could not justify.
+#
+# A run can also be started by hand on any branch, with the grouping, the seed
+# and (to run stored units again) nothing more than the inputs below.
 name: Windows full suite
 
 on:
   pull_request:
-    paths:
-      - 'lib/**'
-      - 'spec/**'
-      - 'lich.rbw'
-      - 'Gemfile'
-      - 'Gemfile.lock'
-      - '.gitattributes'
-      - '.github/workflows/windows_full_suite.yaml'
-      - '.github/scripts/windows_full_suite.rb'
-      - '.github/scripts/windows_full_suite_report.rb'
-      - '.github/scripts/windows_runtime_prepare.ps1'
-      - 'spec/support/windows_known_failures.txt'
   push:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      grouping:
+        description: 'file: one RSpec process per spec file. grouped: the four families, four groups each.'
+        type: choice
+        options: [file, grouped]
+        default: file
+      seed:
+        description: 'RSpec seed for every process (empty picks one)'
+        type: string
+        default: ''
+      specs:
+        description: 'Comma-separated spec files for a partial diagnostic run (empty runs the suite)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  select:
+    name: Windows full suite selection
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: List the changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # A run started by hand, and a push with no earlier commit to compare
+          # with, leave the file empty: the suite runs. A lookup that fails
+          # stops the job here (set -e), before any decision is made.
+          set -euo pipefail
+          : > "$RUNNER_TEMP/changed.txt"
+          if [ "$EVENT" = "pull_request" ]; then
+            gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/changed.txt"
+          elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && [ -z "$(printf '%s' "$BEFORE" | tr -d 0)" ]; then
+            echo "No earlier commit to compare with."
+          elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ]; then
+            gh api "repos/$REPO/compare/$BEFORE...$GITHUB_SHA" \
+              --jq '.files[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/changed.txt"
+          fi
+          echo "Changed files listed: $(wc -l < "$RUNNER_TEMP/changed.txt")"
+      - name: Decide as the Linux suite does
+        id: decide
+        run: ruby .github/scripts/windows_full_suite_select.rb "$RUNNER_TEMP/changed.txt"
+
   windows_full_suite:
     name: Windows full Ruby suite (report only)
+    needs: select
+    if: needs.select.outputs.run == 'true'
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -54,6 +110,9 @@ jobs:
       # Examples skipped on Windows through windows_skip. Raising this number
       # is a reviewed change: each skip carries its reason in the spec.
       WINDOWS_SKIP_LIMIT: '0'
+      FULL_SUITE_GROUPING: ${{ inputs.grouping || 'file' }}
+      FULL_SUITE_SEED: ${{ inputs.seed }}
+      FULL_SUITE_SPECS: ${{ inputs.specs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,6 +130,7 @@ jobs:
         shell: pwsh
         run: |
           # Test tooling must not select or replace production runtime gems.
+          # RSpec is the only addition: grouped runs need no parallel_tests.
           $toolHome = Join-Path $env:RUNNER_TEMP 'lich-test-gems'
           & gem install rspec --version 3.13.2 --no-document --install-dir $toolHome
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -78,7 +138,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "GEM_PATH=$toolHome$([IO.Path]::PathSeparator)$runtimePaths" | Out-File $env:GITHUB_ENV -Append
           (Join-Path $toolHome 'bin') | Out-File $env:GITHUB_PATH -Append
-      - name: Run every spec file with a per-file time limit
+      - name: Run the suite with a time limit per process
         shell: pwsh
         run: |
           & ruby .github/scripts/windows_full_suite.rb
