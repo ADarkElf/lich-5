@@ -2810,7 +2810,10 @@ RSpec.describe 'Lich::Common::Script lifecycle extensions' do
       expect(parent.child_scripts).to be_empty
     end
 
-    it 'preserves the standard ThreadGroup surface' do
+    # The example of the same name near the top of this group holds the group in
+    # a local. This one asks the script for it on every line, so it also fails if
+    # thread_group ever hands back a different object between calls.
+    it 'preserves the standard ThreadGroup surface on every thread_group call' do
       script = build_script('thread-group-api')
       script_class.class_variable_set(:@@running, [script])
       worker = Thread.new { Queue.new.pop }

@@ -487,12 +487,13 @@ RSpec.describe Lich::Gemstone::Bounty::Parser, "#parse" do
       ["Vornavis", "You succeeded in your task and should report back to one of the Vornavis gate guards."],
       ["Wehnimer's Landing", "You succeeded in your task and should report back to Quin Telaren of Wehnimer's Landing."],
       ["Kharam-Dzu", "You succeeded in your task and should report back to the dwarven militia sergeant near the Kharam-Dzu town gates."],
-      ["Kraken's Fall", "You succeeded in your task and should report back to the sentry just outside Kraken's Fall."],
-      ["Kraken's Fall", "You succeeded in your task and should report back to the sentry just outside town."],
+      ["Kraken's Fall", "You succeeded in your task and should report back to the sentry just outside Kraken's Fall.", "the sentry just outside Kraken's Fall"],
+      ["Kraken's Fall", "You succeeded in your task and should report back to the sentry just outside town.", "the sentry just outside town"],
       ["Zul Logoth", "You succeeded in your task and should report back to one of the Zul Logoth tunnel guards."],
       ["River's Rest", "You succeeded in your task and should report back to the purser of River's Rest."],
-    ].each do |(town, task_desc)|
-      it "can tell we have a completed bounty in #{town}" do
+    ].each do |(town, task_desc, wording)|
+      # Kraken's Fall has two wordings; naming the one in use keeps each example's description unique.
+      it "can tell we have a completed bounty in #{town}#{" (#{wording})" if wording}" do
         bounty = described_class.parse task_desc
         expect(bounty).to_not be_nil
         expect(bounty[:type]).to eq(:guard)
