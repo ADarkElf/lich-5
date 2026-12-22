@@ -8,20 +8,26 @@
 #   file     one unit per spec file (the default). Slow to start, but a hang or
 #            a crash names its file, and no file can lean on another. The known
 #            failures list was measured this way.
-#   grouped  the suite as the Linux job runs it: the four process families of
+#   grouped  the suite as the Linux job runs it: the process families of
 #            spec/support/webui_transition_suites.rb, each cut into one group
-#            per worker. Linux lets parallel_tests cut the groups from a runtime
-#            log that changes with every run; here they are cut by line count,
-#            so the same checkout always gives the same groups, and the
-#            production Windows runtime needs no extra gem.
+#            per worker. A checkout without that file has one family, the
+#            whole suite, as one plain parallel_rspec run has. Linux lets
+#            parallel_tests cut the groups from a runtime log that changes
+#            with every run; here they are cut by line count, so the same
+#            checkout always gives the same groups, and the production
+#            Windows runtime needs no extra gem.
 #
 # Either way the plan (seed, units, the files of each unit in order, the worker
 # of each group) is written to plan.json before anything runs, and a later run
 # can be given that file to run the same units again. One seed is used for
 # every process. Each unit has a time limit, so one hang is killed and named
 # without stalling the job. A failed example that the list does not know is
-# run again alone, by its RSpec ID; the first failure is kept whatever the
-# second run says.
+# run again alone, by its RSpec ID, as the worker its unit ran as; the first
+# failure is kept whatever the second run says.
+#
+# A run of a stored plan never writes into a folder that holds results: it
+# takes a new folder, replay-1, replay-2 and so on, inside the output
+# directory, and says which. The run it replays stays as it was.
 #
 # The verdict belongs to windows_full_suite_report.rb. This script only
 # measures and always exits 0.
@@ -44,7 +50,11 @@ require 'json'
 require 'fileutils'
 require 'rbconfig'
 require_relative 'windows_full_suite_report'
-require_relative '../../spec/support/webui_transition_suites'
+
+# The process families are a transition measure and their file goes away
+# with it. Without the file the suite is one family.
+transition_suites = File.expand_path('../../spec/support/webui_transition_suites.rb', __dir__)
+require transition_suites if File.file?(transition_suites)
 
 # Plans, runs and records the suite.
 module WindowsFullSuite
@@ -52,6 +62,9 @@ module WindowsFullSuite
   RETRIES = %w[new all none].freeze
   WINDOWS = RbConfig::CONFIG['host_os'].match?(/mswin|mingw|cygwin/)
   BACKTRACE_LINES = 12
+  ONE_FAMILY = :suite
+  RESULT_FOLDERS = %w[json log retry].freeze
+  RESULT_FILES = %w[plan.json examples.jsonl summary.json replay.txt report.md failed.txt failed_ids.txt].freeze
 
   module_function
 
@@ -59,6 +72,14 @@ module WindowsFullSuite
   # @return [Array<String>] every spec file, as the Linux job finds them
   def discover(root = '.')
     Dir.glob(WindowsFullSuiteReport::SPEC_GLOB, base: root).reject { |path| path.include?('node_modules') }.sort
+  end
+
+  # @param files [Array<String>] spec files, repository-relative
+  # @return [Hash{Symbol => Array<String>}] the files of each process family
+  def families(files)
+    return { ONE_FAMILY => files } unless defined?(::WebUITransitionSuites)
+
+    ::WebUITransitionSuites.partition(files)
   end
 
   # Cuts the suite into units.
@@ -70,7 +91,7 @@ module WindowsFullSuite
   def units_for(files, grouping:, workers:, root: '.')
     raise ArgumentError, "unknown grouping #{grouping.inspect}" unless GROUPINGS.include?(grouping)
 
-    families = WebUITransitionSuites.partition(files)
+    families = families(files)
     if grouping == 'file'
       family_of = families.flat_map { |family, members| members.map { |path| [path, family.to_s] } }.to_h
       return files.each_with_index.map do |path, index|
@@ -146,27 +167,36 @@ module WindowsFullSuite
     [RbConfig.ruby, '-S', 'rspec', *targets, '--seed', seed.to_s]
   end
 
+  # PowerShell, the shell of the Windows runners: a variable is set with
+  # $env:NAME="value", and double quotes keep the brackets of an RSpec ID.
+  # @param vars [Hash] environment variables
+  # @return [String] the PowerShell commands that set them
+  def set_env(vars)
+    vars.map { |name, value| "$env:#{name}=\"#{value}\"; " }.join
+  end
+
   # A one-file unit gets the RSpec command itself. A group has too many files
-  # for a command line anyone would type, so it is named in the stored plan.
+  # for a command line anyone would type, so it is named in the stored plan;
+  # that run takes a new folder beside the stored plan's results.
   # @param unit [Hash] a unit record with its worker
   # @param plan [Hash]
   # @param plan_path [String] where this run's plan.json is
-  # @return [String] how to run the unit again by hand
+  # @return [String] a PowerShell line that runs the unit again as the same worker
   def replay_line(unit, plan, plan_path)
-    env = worker_env(unit['worker'].to_i, plan['workers']).map { |name, value| "#{name}=#{value.inspect}" }.join(' ')
-    if unit['files'].size == 1
-      "unit #{unit['unit']}: set #{env}, then: ruby -S rspec --seed #{plan['seed']} #{unit['files'].first}"
-    else
-      "unit #{unit['unit']} (#{unit['files'].size} files, worker #{env}): set FULL_SUITE_PLAN=#{plan_path} " \
-        "FULL_SUITE_UNITS=#{unit['unit']}, then: ruby .github/scripts/windows_full_suite.rb"
-    end
+    worker = worker_env(unit['worker'].to_i, plan['workers'])
+    return "#{set_env(worker)}ruby -S rspec --seed #{plan['seed']} #{unit['files'].first}" if unit['files'].size == 1
+
+    stored = plan_path.tr('\\', '/')
+    replay = { 'FULL_SUITE_PLAN' => stored, 'FULL_SUITE_UNITS' => unit['unit'], 'FULL_SUITE_OUT' => File.dirname(stored) }
+    "#{set_env(replay)}ruby .github/scripts/windows_full_suite.rb"
   end
 
   # @param row [Hash] an example row
-  # @param seed [Integer]
-  # @return [String] how to run the example again alone
-  def replay_example(row, seed)
-    "ruby -S rspec '#{row['id']}' --seed #{seed}"
+  # @param plan [Hash]
+  # @param worker [Integer] the worker of the unit the example ran in
+  # @return [String] a PowerShell line that runs the example again alone as that worker
+  def replay_example(row, plan, worker)
+    "#{set_env(worker_env(worker, plan['workers']))}ruby -S rspec \"#{row['id']}\" --seed #{plan['seed']}"
   end
 
   def kill_tree(pid)
@@ -255,22 +285,22 @@ module WindowsFullSuite
     end
   end
 
-  # Runs units at once, up to the worker count. A group keeps the worker its
-  # plan gave it; a one-file unit takes the slot of the thread that picked it.
+  # Runs units at once, up to the worker count. A unit that has a worker (a
+  # group, or any unit of a stored plan) runs on that worker's thread, so no
+  # two units are the same worker at once. A one-file unit of a new plan
+  # takes the slot of the thread that picks it, and the record keeps it.
   def run_wave(units, plan, out_dir, limits, root, io)
-    queue = Queue.new
-    units.each { |unit| queue << unit }
+    free = Queue.new
+    pinned = Hash.new { |hash, worker| hash[worker] = Queue.new }
+    units.each { |unit| unit['worker'] ? pinned[unit['worker']] << unit : free << unit }
+    slots = (pinned.keys + (0...[plan['workers'], free.size].min).to_a).uniq.sort
+    queues = slots.to_h { |slot| [slot, pinned[slot]] }
     done = Queue.new
     lock = Mutex.new
-    Array.new([plan['workers'], units.size].min) do |slot|
+    slots.map do |slot|
       Thread.new do
-        loop do
-          unit = begin
-            queue.pop(true)
-          rescue ThreadError
-            break
-          end
-          record = run_unit(unit, unit['worker'] || slot, plan, out_dir, limits, root)
+        while (unit = next_unit(queues[slot], free))
+          record = run_unit(unit, slot, plan, out_dir, limits, root)
           done << record
           lock.synchronize do
             io.puts format('%-7s %5d ex %3d fail %7.1fs  %s', flag_for(record), record['examples'], record['failures'],
@@ -283,18 +313,31 @@ module WindowsFullSuite
     Array.new(done.size) { done.pop }.sort_by { |record| units.index { |unit| unit['unit'] == record['unit'] } }
   end
 
-  # Runs the failures chosen by `which` again, each alone, and notes the
-  # outcome on the row under 'r'. The row's own status is never changed.
-  def retry_failures(rows, which:, limit:, known:, plan:, out_dir:, seconds:, root:, io:)
+  def next_unit(*queues)
+    queues.each do |queue|
+      return queue.pop(true)
+    rescue ThreadError
+      next
+    end
+    nil
+  end
+
+  # Runs the failures chosen by `which` again, each alone and as the worker
+  # its unit ran as, and notes the outcome on the row under 'r'. The row's
+  # own status is never changed.
+  # @param workers [Hash{String => Integer}] the worker of each unit, by name
+  def retry_failures(rows, which:, limit:, known:, plan:, workers:, out_dir:, seconds:, root:, io:)
     return 0 if which == 'none'
 
     chosen = rows.select { |row| row['s'] == 'failed' && (which == 'all' || !known.include?(WindowsFullSuiteReport.key(row))) }
     chosen.first(limit).each_with_index do |row, index|
       json_path = File.expand_path(File.join(out_dir, 'retry', format('%04d.json', index)))
       log_path = File.expand_path(File.join(out_dir, 'retry', format('%04d.log', index)))
-      exit_status, timed_out, = spawn_rspec(worker_env(0, plan['workers']), [row['id']], plan['seed'], json_path,
+      worker = workers.fetch(row['u'], 0)
+      exit_status, timed_out, = spawn_rspec(worker_env(worker, plan['workers']), [row['id']], plan['seed'], json_path,
                                             log_path, seconds, root)
-      row['r'] = retry_outcome(row, json_path, exit_status, timed_out).merge('json' => format('retry/%04d.json', index))
+      row['r'] = retry_outcome(row, json_path, exit_status, timed_out)
+                 .merge('json' => format('retry/%04d.json', index), 'worker' => worker)
       io.puts "alone   #{row['r']['s']}  #{row['id']}"
     end
     [chosen.size - limit, 0].max
@@ -331,15 +374,55 @@ module WindowsFullSuite
   end
 
   def write_replay(path, records, rows, plan)
-    lines = ["# Seed #{plan['seed']}, grouping #{plan['grouping']}. To run stored units again:",
-             '#   set FULL_SUITE_PLAN to this run\'s plan.json and FULL_SUITE_UNITS to the unit names,',
-             '#   then: ruby .github/scripts/windows_full_suite.rb', '']
-    plan_path = File.join(File.dirname(path), 'plan.json')
-    records.reject { |record| flag_for(record) == 'ok' }.each { |record| lines << replay_line(record, plan, plan_path) }
+    out_dir = File.dirname(path).tr('\\', '/')
+    workers = records.to_h { |record| [record['unit'], record['worker']] }
+    lines = ["# Seed #{plan['seed']}, grouping #{plan['grouping']}. Results: #{out_dir}",
+             '# Each line below that does not start with # is one PowerShell command, to paste at the',
+             '# root of the checkout. It sets the worker the unit ran as; the variables stay set in',
+             '# that window. A line that runs the stored plan writes to a new folder, replay-1,',
+             "# replay-2 and so on, inside #{out_dir}, and never to the results it replays. To run",
+             '# other units of the plan, set FULL_SUITE_UNITS to their names, separated by commas.', '']
+    records.reject { |record| flag_for(record) == 'ok' }.each do |record|
+      label = record['files'].size == 1 ? record['files'].first : "#{record['files'].size} files"
+      lines << "# unit #{record['unit']} (#{label}), #{flag_for(record)}"
+      lines << replay_line(record, plan, File.join(out_dir, 'plan.json'))
+    end
     lines << ''
-    rows.select { |row| row['s'] == 'failed' }.each { |row| lines << replay_example(row, plan['seed']) }
+    rows.select { |row| row['s'] == 'failed' }.each { |row| lines << replay_example(row, plan, workers.fetch(row['u'], 0)) }
     File.write(path, "#{lines.join("\n")}\n")
     lines
+  end
+
+  def holds_results?(dir)
+    (RESULT_FILES + RESULT_FOLDERS).any? { |name| File.exist?(File.join(dir, name)) }
+  end
+
+  # Where this run writes. A run of a stored plan is a second look at part of
+  # an earlier run, and must not replace that run's plan, rows, logs or
+  # report: if the output directory holds any results, it gets a new folder
+  # inside it. A new plan clears what an earlier run left there.
+  # @param wanted [String] the output directory asked for
+  # @param replay [Boolean] whether a stored plan is being run
+  # @return [String] the directory to write to
+  def output_dir(wanted, replay)
+    if replay && holds_results?(wanted)
+      number = 1
+      number += 1 while File.exist?(File.join(wanted, "replay-#{number}"))
+      wanted = File.join(wanted, "replay-#{number}")
+    elsif !replay
+      RESULT_FILES.each { |name| FileUtils.rm_f(File.join(wanted, name)) }
+      RESULT_FOLDERS.each { |name| FileUtils.rm_rf(File.join(wanted, name)) }
+    end
+    RESULT_FOLDERS.each { |name| FileUtils.mkdir_p(File.join(wanted, name)) }
+    wanted
+  end
+
+  # plan.json with the run's facts, and each unit with the worker it ran as
+  # once that is known, so a later run of this plan repeats the assignment.
+  def write_plan(out_dir, plan, info, records = [])
+    workers = records.to_h { |record| [record['unit'], record['worker']] }
+    units = plan['units'].map { |unit| workers[unit['unit']] ? unit.merge('worker' => workers[unit['unit']]) : unit }
+    File.write(File.join(out_dir, 'plan.json'), JSON.pretty_generate(plan.merge('units' => units, 'run' => info)))
   end
 
   # @param env [Hash] the environment (see the top of this file)
@@ -347,26 +430,29 @@ module WindowsFullSuite
   # @param io [IO] progress goes here
   # @return [Hash] what summary.json holds
   def run(env = ENV, root: '.', io: $stdout)
-    out_dir = env.fetch('FULL_SUITE_OUT', 'tmp/windows-full')
+    wanted = env.fetch('FULL_SUITE_OUT', 'tmp/windows-full')
     limits = { file: Integer(env.fetch('FULL_SUITE_FILE_SECONDS', '300')),
                group: Integer(env.fetch('FULL_SUITE_GROUP_SECONDS', '1500')) }
     which = env.fetch('FULL_SUITE_RETRY', 'new')
     raise ArgumentError, "unknown FULL_SUITE_RETRY #{which.inspect}" unless RETRIES.include?(which)
 
     plan = build_plan(env, root: root)
-    %w[json log retry].each { |name| FileUtils.mkdir_p(File.join(out_dir, name)) }
-    info = run_info(plan, env, root, limits)
-    File.write(File.join(out_dir, 'plan.json'), JSON.pretty_generate(plan.merge('run' => info)))
+    out_dir = output_dir(wanted, plan.key?('replay_of'))
+    info = run_info(plan, env, root, limits).merge('out' => out_dir.tr('\\', '/'))
+    write_plan(out_dir, plan, info)
+    io.puts "A run of the stored plan #{plan['replay_of']}. Results go to #{out_dir}, a folder of its own." if plan['replay_of']
     io.puts "Seed #{plan['seed']}, grouping #{plan['grouping']}, #{plan['units'].size} units, #{plan['workers']} workers"
 
     waves = plan['grouping'] == 'grouped' ? plan['units'].group_by { |unit| unit['family'] }.values : [plan['units']]
     records = waves.flat_map { |units| run_wave(units, plan, out_dir, limits, root, io) }
     rows = records.flat_map { |record| record.delete('rows') }
+    write_plan(out_dir, plan, info, records)
 
     list_path = File.join(root, env.fetch('WINDOWS_KNOWN_LIST', 'spec/support/windows_known_failures.txt'))
     known = File.file?(list_path) ? WindowsFullSuiteReport.parse_list(File.read(list_path, encoding: 'UTF-8')) : []
     info['retries_left_out'] = retry_failures(rows, which: which, limit: Integer(env.fetch('FULL_SUITE_RETRY_LIMIT', '25')),
                                                     known: known, plan: plan, out_dir: out_dir, seconds: limits[:file],
+                                                    workers: records.to_h { |record| [record['unit'], record['worker']] },
                                                     root: root, io: io)
 
     File.open(File.join(out_dir, 'examples.jsonl'), 'w') { |file| rows.each { |row| file.puts(JSON.generate(row)) } }

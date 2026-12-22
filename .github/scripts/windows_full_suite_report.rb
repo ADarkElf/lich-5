@@ -38,6 +38,9 @@ class WindowsFullSuiteReport
   STATUSES = %w[passed failed pending].freeze
   LISTED = 25
   SPEC_GLOB = 'spec/**/*_spec.rb'
+  # A list entry: a spec file, the separator, and a description.
+  ENTRY = /\A\S+_spec\.rb#{Regexp.escape(SEPARATOR)}\S/
+  TOTAL_FIELDS = %w[units spec_files examples failures pending].freeze
 
   attr_reader :rows, :units, :known, :run
 
@@ -177,8 +180,8 @@ class WindowsFullSuiteReport
 
   # @return [Array<String>] every reason the run is not a complete measurement
   def incomplete_reasons
-    @incomplete_reasons ||= @problems + @malformed + coverage_reasons + units.flat_map { |unit| unit_reasons(unit) } +
-                            total_reasons + collision_reasons
+    @incomplete_reasons ||= @problems + @malformed + list_reasons + coverage_reasons + row_reasons +
+                            units.flat_map { |unit| unit_reasons(unit) } + total_reasons + collision_reasons
   end
 
   # @return [Boolean] whether the run measured what it claims to
@@ -251,6 +254,7 @@ class WindowsFullSuiteReport
     summary = read(File.join(out_dir, 'summary.json'), problems) { |text| JSON.parse(text) }
     summary = {} unless summary.is_a?(Hash)
     problems << 'summary.json has no "units" list' unless summary['units'].is_a?(Array)
+    problems << 'summary.json has no "totals" object' unless summary['totals'].is_a?(Hash)
     known = read(list_path, problems, 'the known-failures list') { |text| parse_list(text) }
     expected = Dir.glob(SPEC_GLOB, base: root).reject { |path| path.include?('node_modules') }.sort
     new(rows: rows || [], units: summary['units'].is_a?(Array) ? summary['units'] : [], known: known || [],
@@ -320,6 +324,34 @@ class WindowsFullSuiteReport
     end
   end
 
+  # A line of the list that is not "file :: description" can match no example,
+  # so a list of such lines would call every failure new, or none known.
+  def list_reasons
+    bad = @list.reject { |entry| entry.is_a?(String) && entry.match?(ENTRY) }
+    return [] if bad.empty?
+
+    ["#{bad.size} lines of the list are not \"spec file#{SEPARATOR}description\": #{bad.first(3).map(&:inspect).join(', ')}"]
+  end
+
+  # A row must come from a file of the unit it names, and its RSpec ID must
+  # name that same file. A unit with no rows at all is allowed: a spec file
+  # may hold nothing for this platform.
+  def row_reasons
+    files_of = units.to_h { |unit| [unit['unit'], unit['files']] }
+    reasons = []
+    foreign = rows.select { |row| row.key?('u') && !Array(files_of[row['u']]).include?(row['f']) }
+    unless foreign.empty?
+      reasons << "#{foreign.size} example rows are from a file their unit did not run: " \
+                 "#{foreign.first(3).map { |row| "#{row['f']} in unit #{row['u']}" }.join(', ')}"
+    end
+    mismatched = rows.select { |row| row['id'] && row['id'].to_s[/\A(.+?)\[/, 1].to_s.delete_prefix('./') != row['f'] }
+    unless mismatched.empty?
+      reasons << "#{mismatched.size} example rows have an RSpec ID from another file: " \
+                 "#{mismatched.first(3).map { |row| "#{row['id']} filed under #{row['f']}" }.join(', ')}"
+    end
+    reasons
+  end
+
   # A run that covers nothing, misses a spec file or runs one twice.
   def coverage_reasons
     reasons = []
@@ -359,11 +391,18 @@ class WindowsFullSuiteReport
     reasons
   end
 
+  # nil means the caller has no totals to check (a report built in memory);
+  # results read from disk always have them, or say why not.
   def total_reasons
-    return [] unless @totals.is_a?(Hash)
+    return [] if @totals.nil?
+    return ['summary.json "totals" is not an object'] unless @totals.is_a?(Hash)
 
-    { 'examples' => rows.size, 'failures' => failed_rows.size, 'pending' => count('pending') }.filter_map do |field, found|
-      "summary.json totals #{@totals[field].inspect} #{field}, the rows hold #{found}" unless @totals[field] == found
+    found = { 'units' => units.size, 'spec_files' => files_run.size, 'examples' => rows.size,
+              'failures' => failed_rows.size, 'pending' => count('pending') }
+    TOTAL_FIELDS.filter_map do |field|
+      next "summary.json totals have no whole number for #{field}" unless @totals[field].is_a?(Integer)
+
+      "summary.json totals #{@totals[field]} #{field}, the results hold #{found[field]}" unless @totals[field] == found[field]
     end
   end
 

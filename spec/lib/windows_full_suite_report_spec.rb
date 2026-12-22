@@ -236,8 +236,48 @@ RSpec.describe WindowsFullSuiteReport do
     end
 
     it 'rejects totals that disagree with the rows' do
-      totals = { 'examples' => 9, 'failures' => 0, 'pending' => 0 }
-      expect(reasons(rows: passing, totals: totals)).to include('summary.json totals 9 examples, the rows hold 1')
+      totals = { 'units' => 1, 'spec_files' => 1, 'examples' => 9, 'failures' => 0, 'pending' => 0 }
+      expect(reasons(rows: passing, totals: totals)).to eq('summary.json totals 9 examples, the results hold 1')
+      expect(reasons(rows: passing, totals: totals.merge('examples' => 1))).to eq('')
+    end
+
+    it 'rejects totals that are not an object, or lack a count' do
+      expect(reasons(rows: passing, totals: [])).to eq('summary.json "totals" is not an object')
+      expect(reasons(rows: passing, totals: { 'units' => 1, 'spec_files' => 1, 'examples' => 1, 'failures' => 0 }))
+        .to eq('summary.json totals have no whole number for pending')
+      expect(reasons(rows: passing, totals: { 'units' => 2, 'spec_files' => 3, 'examples' => 1, 'failures' => 0, 'pending' => 0 }))
+        .to include('totals 2 units, the results hold 1', 'totals 3 spec_files, the results hold 1')
+    end
+
+    it 'rejects a list line that is not a spec file, the separator and a description' do
+      ['spec/a_spec.rb A known failure', 'spec/a_spec.rb :: ', ' :: A known failure', 'spec/a.rb :: A known failure'].each do |line|
+        subject = report(mode: 'required', rows: passing, known: [line])
+        expect(subject.incomplete_reasons.join("\n")).to include('1 lines of the list are not', line.inspect), line
+        expect(subject.ok?).to be(false), line
+      end
+    end
+
+    it 'rejects a row from a file its unit did not run, or with an RSpec ID from another file' do
+      two = [row('spec/a_spec.rb', 'A passes', 'passed', u: 'a', id: './spec/a_spec.rb[1:1]'),
+             row('spec/b_spec.rb', 'B passes', 'passed', u: 'b', id: './spec/b_spec.rb[1:1]')]
+      units = [unit('spec/a_spec.rb', two), unit('spec/b_spec.rb', two)]
+      expect(reasons(rows: two, units: units)).to eq('')
+
+      moved = [two.first, two.last.merge('f' => 'spec/a_spec.rb', 'id' => './spec/a_spec.rb[1:9]', 'd' => 'A unique')]
+      expect(reasons(rows: moved, units: units))
+        .to include('1 example rows are from a file their unit did not run: spec/a_spec.rb in unit b')
+
+      relabelled = [two.first, two.last.merge('id' => './spec/a_spec.rb[1:9]')]
+      expect(reasons(rows: relabelled, units: units))
+        .to include('1 example rows have an RSpec ID from another file: ./spec/a_spec.rb[1:9] filed under spec/b_spec.rb')
+    end
+
+    it 'accepts a spec file that holds no example for this platform' do
+      empty = unit('spec/only_linux_spec.rb', passing)
+      subject = report(mode: 'required', rows: passing, units: [unit('spec/a_spec.rb', passing), empty], known: [],
+                       totals: { 'units' => 2, 'spec_files' => 2, 'examples' => 1, 'failures' => 0, 'pending' => 0 })
+      expect(subject.incomplete_reasons).to be_empty
+      expect(subject.ok?).to be(true)
     end
 
     it 'rejects malformed rows and unit records without raising' do
@@ -342,9 +382,16 @@ RSpec.describe WindowsFullSuiteReport do
   describe 'from a results directory' do
     let(:script) { File.expand_path('../../.github/scripts/windows_full_suite_report.rb', __dir__) }
 
-    def write_results(directory, rows: self.rows, units: self.units, list: known)
+    def totals_of(rows, units)
+      { 'units' => units.size, 'spec_files' => units.sum { |record| record['files'].size }, 'examples' => rows.size,
+        'failures' => rows.count { |example| example['s'] == 'failed' },
+        'pending' => rows.count { |example| example['s'] == 'pending' } }
+    end
+
+    def write_results(directory, rows: self.rows, units: self.units, list: known, totals: totals_of(rows, units))
       File.write(File.join(directory, 'examples.jsonl'), rows.map { |example| JSON.generate(example) }.join("\n"))
-      File.write(File.join(directory, 'summary.json'), JSON.generate('run' => { 'seed' => 4242 }, 'units' => units))
+      File.write(File.join(directory, 'summary.json'),
+                 JSON.generate({ 'run' => { 'seed' => 4242 }, 'totals' => totals, 'units' => units }.compact))
       FileUtils.mkdir_p(File.join(directory, 'spec'))
       units.flat_map { |record| record['files'] }.each { |path| File.write(File.join(directory, path), '') }
       File.write(File.join(directory, 'known.txt'), "#{list.join("\n")}\n") if list
@@ -384,6 +431,58 @@ RSpec.describe WindowsFullSuiteReport do
         subject = load_from(directory)
         expect(subject.incomplete_reasons).to eq(['1 spec files did not run: spec/left_out_spec.rb'])
         expect(subject.ok?).to be(false)
+      end
+    end
+
+    describe 'that disagrees with itself' do
+      let(:two) do
+        [row('spec/a_spec.rb', 'A passes', 'passed', u: 'a', id: './spec/a_spec.rb[1:1]'),
+         row('spec/b_spec.rb', 'B passes', 'passed', u: 'b', id: './spec/b_spec.rb[1:1]')]
+      end
+      let(:two_units) { [unit('spec/a_spec.rb', two), unit('spec/b_spec.rb', two)] }
+
+      def verdicts(directory)
+        %w[report ratchet required].to_h { |mode| [mode, load_from(directory, mode: mode)] }
+      end
+
+      def expect_refused(directory, reason)
+        verdicts(directory).each do |mode, subject|
+          expect(subject.incomplete_reasons.join("\n")).to include(reason), mode
+          expect(subject.ok?).to be(mode == 'report'), mode
+        end
+        expect(load_from(directory, mode: 'report').to_markdown).to include('INCOMPLETE', reason)
+      end
+
+      it 'passes two clean one-file units in every mode' do
+        Dir.mktmpdir('windows-full-report') do |directory|
+          write_results(directory, rows: two, units: two_units, list: ['spec/gone_spec.rb :: renamed away'])
+          verdicts(directory).each do |mode, subject|
+            expect(subject.incomplete_reasons).to be_empty, mode
+            expect(subject.ok?).to be(true), mode
+          end
+        end
+      end
+
+      it 'is incomplete without the totals' do
+        Dir.mktmpdir('windows-full-report') do |directory|
+          write_results(directory, rows: two, units: two_units, list: [], totals: nil)
+          expect_refused(directory, 'summary.json has no "totals" object')
+        end
+      end
+
+      it 'is incomplete when a row belongs to another unit\'s file' do
+        Dir.mktmpdir('windows-full-report') do |directory|
+          moved = [two.first, two.last.merge('f' => 'spec/a_spec.rb', 'id' => './spec/a_spec.rb[1:2]', 'd' => 'A unique')]
+          write_results(directory, rows: moved, units: two_units, list: [])
+          expect_refused(directory, '1 example rows are from a file their unit did not run: spec/a_spec.rb in unit b')
+        end
+      end
+
+      it 'is incomplete when a list line has no separator' do
+        Dir.mktmpdir('windows-full-report') do |directory|
+          write_results(directory, rows: two, units: two_units, list: ['spec/a_spec.rb A passes'])
+          expect_refused(directory, '1 lines of the list are not "spec file :: description": "spec/a_spec.rb A passes"')
+        end
       end
     end
 

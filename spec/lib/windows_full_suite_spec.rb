@@ -2,12 +2,30 @@
 
 require 'rspec'
 require 'json'
+require 'open3'
+require 'digest'
 require 'stringio'
 require 'tmpdir'
 require 'fileutils'
 require_relative '../../.github/scripts/windows_full_suite'
 
 RSpec.describe WindowsFullSuite do
+  # Stands in for spec/support/webui_transition_suites.rb, which this checkout
+  # may or may not have: the examples below must not depend on it.
+  families = Module.new do
+    def self.partition(paths)
+      paths.group_by do |path|
+        if path.start_with?('spec/lib/common/script_scope_') then :compatibility
+        elsif path.start_with?('spec/lib/common/webui_launcher') then :launcher
+        elsif path.start_with?('spec/lib/webui/') then :native
+        else :legacy
+        end
+      end
+    end
+  end
+
+  before { stub_const('WebUITransitionSuites', families) }
+
   # A small checkout with a spec file in three of the four process families.
   def checkout
     Dir.mktmpdir('windows-full-suite') do |root|
@@ -53,8 +71,43 @@ RSpec.describe WindowsFullSuite do
     io = StringIO.new
     summary = described_class.run({ 'FULL_SUITE_OUT' => out, 'FULL_SUITE_SEED' => '321' }.merge(env.transform_keys(&:to_s)),
                                   root: root, io: io)
-    rows = File.readlines(File.join(out, 'examples.jsonl')).map { |line| JSON.parse(line) }
-    [summary, rows, io.string, out]
+    written = summary['run']['out']
+    rows = File.readlines(File.join(written, 'examples.jsonl')).map { |line| JSON.parse(line) }
+    [summary, rows, io.string, written]
+  end
+
+  # What the report step leaves beside the results.
+  def write_report(root, out)
+    report = report_for(root, out)
+    File.write(File.join(out, 'report.md'), report.to_markdown)
+    File.write(File.join(out, 'failed.txt'), report.failed.join("\n"))
+    File.write(File.join(out, 'failed_ids.txt'), report.failure_lines.join("\n"))
+  end
+
+  # @return [Hash{String => String}] every file under dir, by relative path, with a digest of its bytes
+  def snapshot(dir)
+    Dir.glob('**/*', base: dir).select { |path| File.file?(File.join(dir, path)) }
+       .to_h { |path| [path, Digest::SHA256.file(File.join(dir, path)).hexdigest] }
+  end
+
+  # Runs Ruby with the driver loaded from `root`, as a process of its own.
+  def driver_in(root, code)
+    stdout, stderr, status = Open3.capture3(RbConfig.ruby, '-rjson', '-e',
+                                            "require './.github/scripts/windows_full_suite'\n#{code}", chdir: root)
+    raise "the driver did not load: #{stderr}" unless status.success?
+
+    JSON.parse(stdout)
+  end
+
+  def assignments
+    <<~RUBY
+      files = WindowsFullSuite.discover('.')
+      cut = %w[file grouped].to_h do |grouping|
+        units = WindowsFullSuite.units_for(files, grouping: grouping, workers: 4)
+        [grouping, { 'assigned' => units.flat_map { |unit| unit['files'] }, 'families' => units.map { |unit| unit['family'] }.uniq }]
+      end
+      puts JSON.generate('files' => files, 'cut' => cut)
+    RUBY
   end
 
   def report_for(root, out, mode: 'ratchet')
@@ -120,8 +173,68 @@ RSpec.describe WindowsFullSuite do
       expect(groups.last).to eq(groups.first)
     end
 
+    it 'treats the suite as one family when the checkout has no process families' do
+      hide_const('WebUITransitionSuites')
+      by_file = described_class.units_for(files, grouping: 'file', workers: 4)
+      expect(by_file.map { |unit| unit['files'] }).to eq(files.map { |path| [path] })
+      expect(by_file.map { |unit| unit['family'] }.uniq).to eq(%w[suite])
+
+      with_files(files.to_h { |path| [path, 10] }) do |root|
+        grouped = described_class.units_for(files, grouping: 'grouped', workers: 4, root: root)
+        expect(grouped.map { |unit| unit['unit'] }).to eq(%w[suite-1 suite-2 suite-3 suite-4])
+        expect(grouped.map { |unit| unit['worker'] }).to eq([0, 1, 2, 3])
+        expect(grouped.flat_map { |unit| unit['files'] }.sort).to eq(files.sort)
+      end
+    end
+
     it 'refuses a grouping it does not know' do
       expect { described_class.units_for(files, grouping: 'random', workers: 4) }.to raise_error(ArgumentError, /unknown grouping/)
+    end
+  end
+
+  describe 'loaded in a process of its own' do
+    let(:scripts) { File.expand_path('../../.github/scripts', __dir__) }
+
+    def copy_of_the_scripts
+      Dir.mktmpdir('windows-full-load') do |root|
+        FileUtils.mkdir_p(File.join(root, '.github/scripts'))
+        FileUtils.cp(Dir[File.join(scripts, 'windows_full_suite*.rb')], File.join(root, '.github/scripts'))
+        %w[spec/lib/a_spec.rb spec/lib/b_spec.rb spec/lib/webui/n_spec.rb spec/lib/common/script_scope_s_spec.rb
+           spec/deep/er/c_spec.rb].each { |path| write(root, path, "x\n") }
+        yield root
+      end
+    end
+
+    it 'loads, and assigns every spec file once in both groupings, without the transition file' do
+      copy_of_the_scripts do |root|
+        got = driver_in(root, assignments)
+        expect(got['files'].size).to eq(5)
+        %w[file grouped].each do |grouping|
+          expect(got['cut'][grouping]['assigned'].sort).to eq(got['files']), grouping
+          expect(got['cut'][grouping]['families']).to eq(%w[suite]), grouping
+        end
+      end
+    end
+
+    it 'takes the families from the transition file when the checkout has one' do
+      copy_of_the_scripts do |root|
+        write(root, 'spec/support/webui_transition_suites.rb', <<~RUBY)
+          module WebUITransitionSuites
+            def self.partition(paths) = paths.group_by { |path| path.include?('/webui/') ? :native : :legacy }
+          end
+        RUBY
+        got = driver_in(root, assignments)
+        %w[file grouped].each do |grouping|
+          expect(got['cut'][grouping]['assigned'].sort).to eq(got['files']), grouping
+          expect(got['cut'][grouping]['families'].sort).to eq(%w[legacy native]), grouping
+        end
+      end
+    end
+
+    it 'assigns every spec file of this checkout exactly once in both groupings' do
+      got = driver_in(File.expand_path('../..', __dir__), assignments)
+      expect(got['files'].size).to be > 100
+      %w[file grouped].each { |grouping| expect(got['cut'][grouping]['assigned'].sort).to eq(got['files']), grouping }
     end
   end
 
@@ -209,9 +322,12 @@ RSpec.describe WindowsFullSuite do
 
         failure = rows.find { |row| row['d'] == 'plain fails every time' }
         replay = File.read(File.join(out, 'replay.txt'))
-        expect(replay).to include("ruby -S rspec '#{failure['id']}' --seed 321")
-        expect(replay).to match(/unit \d{4}: set TEST_ENV_NUMBER="\d?" PARALLEL_TEST_GROUPS="4", then: ruby -S rspec --seed 321 spec\/lib\/plain_spec\.rb/)
-        expect(output).to include('Seed 321, grouping file, 4 units, 4 workers', "ruby -S rspec '#{failure['id']}' --seed 321")
+        worker = '\$env:TEST_ENV_NUMBER="\d?"; \$env:PARALLEL_TEST_GROUPS="4"; '
+        expect(replay).to match(/^#{worker}ruby -S rspec "#{Regexp.escape(failure['id'])}" --seed 321$/)
+        expect(replay).to match(%r{^# unit \d{4} \(spec/lib/plain_spec\.rb\), FAIL\n#{worker}ruby -S rspec --seed 321 spec/lib/plain_spec\.rb$})
+        expect(replay.lines.first).to eq("# Seed 321, grouping file. Results: #{out.tr('\\', '/')}\n")
+        expect(replay).to include('PowerShell')
+        expect(output).to include('Seed 321, grouping file, 4 units, 4 workers', %(ruby -S rspec "#{failure['id']}" --seed 321))
       end
     end
 
@@ -284,11 +400,12 @@ RSpec.describe WindowsFullSuite do
     it 'names a failed group in the stored plan, not by a command line of all its files' do
       checkout do |root|
         _summary, _rows, output, out = run_suite(root, FULL_SUITE_GROUPING: 'grouped', FULL_SUITE_RETRY: 'none', FULL_SUITE_WORKERS: '1')
-        line = File.read(File.join(out, 'replay.txt')).lines.grep(/\Aunit legacy-1/).first
-        expect(line).to include('unit legacy-1 (2 files, worker TEST_ENV_NUMBER="" PARALLEL_TEST_GROUPS="1"): set FULL_SUITE_PLAN=',
-                                'plan.json FULL_SUITE_UNITS=legacy-1, then: ruby .github/scripts/windows_full_suite.rb')
-        expect(line).not_to include('plain_spec.rb')
-        expect(output).to include('FULL_SUITE_UNITS=legacy-1')
+        lines = File.read(File.join(out, 'replay.txt')).lines.map(&:chomp)
+        label = lines.index('# unit legacy-1 (2 files), FAIL')
+        folder = out.tr('\\', '/')
+        expect(lines[label + 1]).to eq(%($env:FULL_SUITE_PLAN="#{folder}/plan.json"; $env:FULL_SUITE_UNITS="legacy-1"; ) +
+                                       %($env:FULL_SUITE_OUT="#{folder}"; ruby .github/scripts/windows_full_suite.rb))
+        expect(output).to include('$env:FULL_SUITE_UNITS="legacy-1"')
       end
     end
 
@@ -306,6 +423,124 @@ RSpec.describe WindowsFullSuite do
         expect(again['units'].first.slice('unit', 'files', 'worker', 'seed')).to eq(original.slice('unit', 'files', 'worker', 'seed'))
         expect(again['run']).to include('seed' => 321, 'partial' => true, 'partial_reason' => 'units legacy-2 of 4', 'replay_of' => stored)
         expect(rows.map { |row| row['f'] }.uniq).to eq(original['files'])
+      end
+    end
+  end
+
+  describe '.run of a stored plan' do
+    it 'never writes into the results it replays, whatever folder it is given' do
+      checkout do |root|
+        _first, _rows, _output, out = run_suite(root, FULL_SUITE_GROUPING: 'grouped', FULL_SUITE_RETRY: 'none')
+        write_report(root, out)
+        before = snapshot(out)
+        expect(before.keys).to include('plan.json', 'examples.jsonl', 'summary.json', 'replay.txt', 'report.md',
+                                       'json/legacy-2.json', 'log/legacy-2.log')
+        replay = { FULL_SUITE_PLAN: File.join(out, 'plan.json'), FULL_SUITE_UNITS: 'legacy-2', FULL_SUITE_RETRY: 'none' }
+
+        again, rows, output, written = run_suite(root, **replay)
+        expect(written).to eq("#{out.tr('\\', '/')}/replay-1")
+        expect(output).to include("Results go to #{File.join(out, 'replay-1')}")
+        expect(snapshot(out).reject { |path, _| path.start_with?('replay-') }).to eq(before)
+        expect(JSON.parse(File.read(File.join(out, 'plan.json')))['units'].size).to eq(4)
+        expect(JSON.parse(File.read(File.join(written, 'plan.json')))['units'].map { |unit| unit['unit'] }).to eq(%w[legacy-2])
+        expect(again['run']).to include('partial' => true)
+        expect(rows.map { |row| row['u'] }.uniq).to eq(%w[legacy-2])
+
+        _again, _rows, _output, second = run_suite(root, **replay)
+        expect(second).to eq("#{out.tr('\\', '/')}/replay-2")
+        expect(snapshot(out).reject { |path, _| path.start_with?('replay-') }).to eq(before)
+      end
+    end
+
+    it 'takes a new folder in any output directory that holds results, and an empty one as it is' do
+      checkout do |root|
+        _first, _rows, _output, out = run_suite(root, FULL_SUITE_GROUPING: 'grouped', FULL_SUITE_RETRY: 'none')
+        stored = File.join(root, 'kept-plan.json')
+        FileUtils.cp(File.join(out, 'plan.json'), stored)
+        before = snapshot(out)
+
+        _again, _rows, _output, written = run_suite(root, FULL_SUITE_PLAN: stored, FULL_SUITE_UNITS: 'native-1')
+        expect(written).to eq("#{out.tr('\\', '/')}/replay-1")
+        expect(snapshot(out).reject { |path, _| path.start_with?('replay-') }).to eq(before)
+
+        empty = File.join(root, 'elsewhere')
+        _again, _rows, _output, written = run_suite(root, FULL_SUITE_PLAN: stored, FULL_SUITE_UNITS: 'native-1', FULL_SUITE_OUT: empty)
+        expect(written).to eq(empty.tr('\\', '/'))
+      end
+    end
+
+    it 'clears what an earlier run left when the plan is new' do
+      checkout do |root|
+        _first, _rows, _output, out = run_suite(root)
+        write_report(root, out)
+        File.write(File.join(out, 'json', 'stale.json'), '{}')
+        run_suite(root, FULL_SUITE_SPECS: 'spec/lib/webui/native_spec.rb')
+        expect(Dir.children(File.join(out, 'json'))).to eq(%w[0000.json])
+        expect(Dir.children(out)).not_to include('report.md', 'failed.txt', 'failed_ids.txt')
+      end
+    end
+  end
+
+  describe 'the worker of a unit' do
+    # Passes only as the first worker, which is what a run alone used to be.
+    def first_worker_only(root)
+      write(root, 'spec/lib/big_spec.rb', "RSpec.describe('big') { it('passes') { expect(1).to eq(1) } }\n#{"# filler\n" * 200}")
+      write(root, 'spec/lib/worker_spec.rb', <<~RUBY)
+        RSpec.describe 'worker' do
+          it('is the first worker') { expect(ENV['TEST_ENV_NUMBER'].to_s).to eq('') }
+        end
+        #{"# filler\n" * 100}
+      RUBY
+    end
+
+    it 'is kept when a failure runs again alone, so a pass there is not the worker changing' do
+      checkout do |root|
+        first_worker_only(root)
+        summary, rows, _output, out = run_suite(root, FULL_SUITE_GROUPING: 'grouped', FULL_SUITE_WORKERS: '2')
+        unit = summary['units'].find { |record| record['files'].include?('spec/lib/worker_spec.rb') }
+        expect(unit).to include('unit' => 'legacy-2', 'worker' => 1)
+
+        row = rows.find { |found| found['d'] == 'worker is the first worker' }
+        expect(row['s']).to eq('failed')
+        expect(row['r']).to include('s' => 'failed', 'worker' => 1)
+        expect(File.read(File.join(out, 'replay.txt')))
+          .to include(%($env:TEST_ENV_NUMBER="2"; $env:PARALLEL_TEST_GROUPS="2"; ruby -S rspec "#{row['id']}" --seed 321))
+      end
+    end
+
+    it 'is stored for a one-file unit once it is known, and a later run of that unit repeats it' do
+      checkout do |root|
+        first_worker_only(root)
+        first, _rows, _output, out = run_suite(root, FULL_SUITE_WORKERS: '3', FULL_SUITE_RETRY: 'none')
+        stored = JSON.parse(File.read(File.join(out, 'plan.json')))['units']
+        expect(stored.map { |unit| unit['worker'] }).to eq(first['units'].map { |unit| unit['worker'] })
+        expect(stored.map { |unit| unit['worker'] }).to all(be_between(0, 2))
+
+        # Whichever worker the file had, a run of that unit alone has it again.
+        was = first['units'].find { |unit| unit['files'] == ['spec/lib/worker_spec.rb'] }
+        again, rows, = run_suite(root, FULL_SUITE_PLAN: File.join(out, 'plan.json'), FULL_SUITE_UNITS: was['unit'],
+                                       FULL_SUITE_RETRY: 'none')
+        expect(again['units'].first).to include('unit' => was['unit'], 'worker' => was['worker'])
+        expect(rows.first['s']).to eq(was['worker'].zero? ? 'passed' : 'failed')
+      end
+    end
+
+    it 'runs the units of a stored per-file plan as their stored workers, one at a time for each worker' do
+      checkout do |root|
+        _first, _rows, _output, out = run_suite(root, FULL_SUITE_RETRY: 'none')
+        plan = JSON.parse(File.read(File.join(out, 'plan.json')))
+        plan['units'].each { |unit| unit['worker'] = 2 }
+        stored = File.join(root, 'one-worker.json')
+        File.write(stored, JSON.generate(plan))
+
+        ran = []
+        allow(described_class).to receive(:run_unit).and_wrap_original do |original, unit, worker, *rest|
+          ran << [:start, worker]
+          original.call(unit, worker, *rest).tap { ran << [:finish, worker] }
+        end
+        again, = run_suite(root, FULL_SUITE_PLAN: stored, FULL_SUITE_RETRY: 'none')
+        expect(again['units'].map { |unit| unit['worker'] }).to eq([2, 2, 2, 2])
+        expect(ran).to eq([[:start, 2], [:finish, 2]] * 4)
       end
     end
   end
